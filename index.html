@@ -286,9 +286,10 @@
     const sx=w*.78+pointerX*10,sy=h*.16;const glow=ctx.createRadialGradient(sx,sy,10,sx,sy,170);glow.addColorStop(0,'rgba(255,244,190,.72)');glow.addColorStop(.35,'rgba(255,238,174,.18)');glow.addColorStop(1,'rgba(255,238,174,0)');ctx.fillStyle=glow;ctx.fillRect(sx-180,sy-180,360,360);
     cloud(w*.12+(t*3%80)-40,h*.22,80,.24);cloud(w*.82-Math.sin(t*.08)*18,h*.31,110,.32);cloud(w*.48+Math.sin(t*.05)*14,h*.11,55,.18);
 
-    const cx=w*.5+pointerX*10,cy=h*.44+pointerY*5+Math.sin(t*.7)*3;
-    // Island scaled to dominate the available viewport and remain explorable.
-    const base=Math.min(w,h);const size=Math.max(base*2.55,Math.min(w*1.65,h*2.05));
+    const cx=w*.5+pointerX*10,cy=h*.43+pointerY*5+Math.sin(t*.7)*2;
+    // Island scales with the viewport, but stays fully visible and comfortably framed.
+    const base=Math.min(w,h);
+    const size=Math.min(base*.78, w*.68);
     ellipse(cx,cy+size*.32,size*.50,size*.10,'rgba(66,98,103,.10)');cloud(cx-size*.36,cy+size*.38,size*.52,.42);cloud(cx+size*.30,cy+size*.34,size*.48,.36);
     const topY=cy-size*.06;
     poly([[cx-size*.41,topY],[cx-size*.34,topY+size*.18],[cx-size*.24,topY+size*.34],[cx-size*.12,topY+size*.44],[cx-size*.02,topY+size*.30],[cx+size*.09,topY+size*.49],[cx+size*.18,topY+size*.31],[cx+size*.31,topY+size*.17],[cx+size*.40,topY],[cx+size*.24,topY+size*.16],[cx+size*.08,topY+size*.18],[cx-size*.05,topY+size*.28],[cx-size*.18,topY+size*.15]],'#705d45');

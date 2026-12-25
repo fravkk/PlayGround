@@ -131,16 +131,13 @@ import * as THREE from 'three';
       const lean=(Math.random()-.5)*.62;
       const leanOther=(Math.random()-.5)*.38;
       dummy.rotation.set(leanOther,Math.random()*Math.PI*2,lean);
-      const height=.72+Math.random()*1.08+(1-edge)*Math.random()*.18;
+      const height=.46+Math.random()*.58+(1-edge)*Math.random()*.12;
       dummy.scale.set(.72+Math.random()*1.08,height,.72+Math.random()*1.08);
       dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix);
     });
     blades.instanceMatrix.needsUpdate=true;
     island.add(blades);
   }
-  for(let i=0;i<16;i++){const a=i*2.39,r=2+Math.random()*8;const flower=new THREE.Mesh(new THREE.SphereGeometry(.12,6,6),new THREE.MeshStandardMaterial({color:i%3?0xf1dfb0:0xe9a8a1,emissive:i%3?0x161000:0x160404}));flower.position.set(Math.cos(a)*r,.65,Math.sin(a)*r);island.add(flower)}
-  for(let i=0;i<16;i++){const a=i*2.39,r=2+Math.random()*8;const flower=new THREE.Mesh(new THREE.SphereGeometry(.12,6,6),new THREE.MeshStandardMaterial({color:i%3?0xf1dfb0:0xe9a8a1,emissive:i%3?0x161000:0x160404}));flower.position.set(Math.cos(a)*r,.65,Math.sin(a)*r);island.add(flower)}
-
   const clouds=[];
   function makeCloud(x,y,z,s){const g=new THREE.Group();g.position.set(x,y,z);for(let i=0;i<6;i++){const m=new THREE.Mesh(new THREE.SphereGeometry((2+Math.random()*1.7)*s,12,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.72}));m.position.set((i-3)*2*s,.3*Math.sin(i),Math.random()*1.2*s);g.add(m)}scene.add(g);clouds.push(g)}
   makeCloud(-18,11,-24,1.2);makeCloud(20,15,-32,.9);makeCloud(-8,9,-38,1.5);

@@ -96,6 +96,21 @@
   let wheelRotation=0,rolling=false,currentAura=null,equippedAura=null,auraUntil=0,autoTimer=null;
   const inventory=[];
 
+  const SAVE_KEY='auraLobbySaveV1';
+  function saveProgress(){
+    try{localStorage.setItem(SAVE_KEY,JSON.stringify({inventory,equippedAura,player:{nx:player.nx,ny:player.ny},savedAt:Date.now()}))}catch(e){}
+  }
+  function loadProgress(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+      if(!saved)return;
+      if(Array.isArray(saved.inventory))saved.inventory.forEach(a=>{if(a&&a.name==='Zwykły'&&!inventory.some(x=>x.name==='Zwykły'))inventory.push({name:'Zwykły',chance:'1/16',chanceNumber:16,obtained:a.obtained?new Date(a.obtained):new Date()})});
+      if(saved.equippedAura==='Zwykły'&&inventory.length)equipedLoaded();
+      if(saved.player&&Number.isFinite(saved.player.nx)&&Number.isFinite(saved.player.ny)){player.nx=saved.player.nx;player.ny=saved.player.ny}
+    }catch(e){}
+  }
+  function equipedLoaded(){equippedAura='Zwykły'}
+
   function rand(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
   function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
   addEventListener('resize',resize);resize();
@@ -116,9 +131,9 @@
 
   function drawTree(x,y,s,scale=1){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);const trunk=ctx.createLinearGradient(-7*s,0,8*s,0);trunk.addColorStop(0,'#604125');trunk.addColorStop(.5,'#a16d3b');trunk.addColorStop(1,'#4a3525');ctx.fillStyle=trunk;ctx.beginPath();ctx.moveTo(-5*s,-50*s);ctx.lineTo(-3*s,2*s);ctx.quadraticCurveTo(0,7*s,4*s,2*s);ctx.lineTo(7*s,-51*s);ctx.closePath();ctx.fill();ctx.strokeStyle='#74502e';ctx.lineWidth=3*s;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,-38*s);ctx.lineTo(-21*s,-66*s);ctx.moveTo(2*s,-44*s);ctx.lineTo(22*s,-70*s);ctx.stroke();const leaf=['#315d2d','#3d7435','#4d873d','#2c5529'];[[-14,-73,25],[10,-81,28],[28,-66,23],[-30,-61,20],[2,-53,24],[16,-58,20],[-5,-97,21]].forEach((c,i)=>ellipse(c[0]*s,c[1]*s,c[2]*s,c[2]*.82*s,leaf[i%leaf.length]));ctx.restore()}
 
-  function addAuraToInventory(){if(inventory.some(a=>a.name==='Zwykły'))return;inventory.push({name:'Zwykły',chance:'1/16',chanceNumber:16,obtained:new Date()});renderInventory()}
+  function addAuraToInventory(){if(inventory.some(a=>a.name==='Zwykły'))return;inventory.push({name:'Zwykły',chance:'1/16',chanceNumber:16,obtained:new Date()});renderInventory();saveProgress()}
   function renderInventory(){const list=document.getElementById('invList');if(!inventory.length){list.innerHTML='<div class="inv-empty">Brak zdobytych aur</div>';return}list.innerHTML='';inventory.forEach((a,i)=>{const isEquipped=equippedAura===a.name;const el=document.createElement('div');el.className='inv-item'+(isEquipped?' equipped':'');el.innerHTML=`<div class="inv-orb"></div><div><strong>${a.name}</strong><small>Szansa ${a.chance}</small></div>${isEquipped?'<span class="equipped-mark">ZAŁ.</span>':''}`;el.addEventListener('click',()=>toggleAura(i));list.appendChild(el)})}
-  function toggleAura(i){const a=inventory[i];equippedAura=equippedAura===a.name?null:a.name;document.getElementById('auraName').textContent=equippedAura||'Brak';showStats(i);renderInventory()}
+  function toggleAura(i){const a=inventory[i];equippedAura=equippedAura===a.name?null:a.name;document.getElementById('auraName').textContent=equippedAura||'Brak';showStats(i);renderInventory();saveProgress()}
   function showStats(i){const a=inventory[i],card=document.getElementById('statsCard');const isEquipped=equippedAura===a.name;card.innerHTML=`<h3>${a.name}</h3><p>Szansa wylosowania</p><p><b>${a.chance}</b></p><p>Jednostka: <b>1 na ${a.chanceNumber}</b></p><p><b>${isEquipped?'Kliknij ponownie, aby zdjąć':'Kliknij ponownie, aby założyć'}</b></p>`;card.classList.add('open')}
 
   function roll(){if(rolling)return;rolling=true;wheelRotation+=1620+Math.random()*360;document.getElementById('wheel').style.transform=`rotate(${wheelRotation}deg)`;document.getElementById('rollBtn').classList.add('rolling');setTimeout(()=>{const result=Math.floor(Math.random()*16)+1;if(result===1){currentAura='Zwykły';auraUntil=performance.now()+6000;document.getElementById('auraName').textContent='Zwykły';addAuraToInventory()}rolling=false;document.getElementById('rollBtn').classList.remove('rolling')},1850)}
@@ -126,14 +141,38 @@
   document.getElementById('autoToggle').addEventListener('click',e=>{e.currentTarget.classList.toggle('on');if(e.currentTarget.classList.contains('on')){roll();autoTimer=setInterval(roll,2000)}else clearInterval(autoTimer)});
   document.getElementById('hiddenToggle').addEventListener('click',e=>{e.currentTarget.classList.toggle('on');document.getElementById('wheelWrap').classList.toggle('hidden-wheel',e.currentTarget.classList.contains('on'))});
 
-  let audioCtx=null,musicGain=null,musicTimer=null,musicStep=0;
-  const musicNotes=[261.63,329.63,392,329.63,293.66,349.23,440,349.23,246.94,293.66,369.99,293.66,261.63,329.63,392,493.88];
-  function startMusic(){
-    if(audioCtx)return;
-    audioCtx=new (window.AudioContext||window.webkitAudioContext)();musicGain=audioCtx.createGain();musicGain.gain.value=.025;musicGain.connect(audioCtx.destination);
-    musicTimer=setInterval(()=>{if(!audioCtx)return;const osc=audioCtx.createOscillator(),env=audioCtx.createGain();osc.type='sine';osc.frequency.value=musicNotes[musicStep++%musicNotes.length];env.gain.setValueAtTime(.0001,audioCtx.currentTime);env.gain.exponentialRampToValueAtTime(.55,audioCtx.currentTime+.05);env.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.55);osc.connect(env);env.connect(musicGain);osc.start();osc.stop(audioCtx.currentTime+.58)},520);
+  let audioCtx=null,musicGain=null,musicTimer=null,musicStep=0,musicEnabled=true;
+  const melody=[261.63,329.63,392,329.63,293.66,349.23,440,349.23,246.94,293.66,369.99,293.66,261.63,329.63,392,493.88];
+  const chords=[[130.81,164.81,196],[146.83,174.61,220],[130.81,164.81,196],[110,130.81,164.81]];
+  function playTone(freq,duration,volume,type='sine',detune=0){
+    if(!audioCtx||audioCtx.state!=='running')return;
+    const osc=audioCtx.createOscillator(),env=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();
+    osc.type=type;osc.frequency.value=freq;osc.detune.value=detune;
+    filter.type='lowpass';filter.frequency.value=type==='triangle'?850:1400;
+    env.gain.setValueAtTime(.0001,audioCtx.currentTime);env.gain.exponentialRampToValueAtTime(volume,audioCtx.currentTime+.025);env.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+duration);
+    osc.connect(filter);filter.connect(env);env.connect(musicGain);osc.start();osc.stop(audioCtx.currentTime+duration+.05);
   }
-  document.getElementById('musicToggle').addEventListener('click',async e=>{if(!audioCtx){startMusic();await audioCtx.resume();e.currentTarget.textContent='♪ Wyłącz muzykę'}else if(audioCtx.state==='running'){await audioCtx.suspend();e.currentTarget.textContent='♪ Włącz muzykę'}else{await audioCtx.resume();e.currentTarget.textContent='♪ Wyłącz muzykę'}});
+  function musicTick(){
+    if(!audioCtx||audioCtx.state!=='running'||!musicEnabled)return;
+    const step=musicStep++;const bar=Math.floor(step/8)%chords.length;
+    playTone(melody[step%melody.length],.72,.16,'triangle',step%3===0?5:-3);
+    if(step%2===0)playTone(melody[(step+3)%melody.length]/2,.9,.07,'sine');
+    if(step%4===0){const chord=chords[bar];chord.forEach((freq,i)=>playTone(freq*2,3.2,.035,'sine',i*4-4))}
+    if(step%4===0)playTone([65.41,73.42,65.41,55][bar],1.9,.11,'triangle');
+  }
+  async function startMusic(){
+    if(!audioCtx){
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();musicGain=audioCtx.createGain();musicGain.gain.value=.34;musicGain.connect(audioCtx.destination);
+      musicTimer=setInterval(musicTick,300);
+    }
+    if(audioCtx.state==='suspended')await audioCtx.resume();
+    musicEnabled=true;
+    document.getElementById('musicToggle').textContent='♪ Wyłącz muzykę';
+  }
+  startMusic().catch(()=>{});
+  const unlockMusic=()=>{if(musicEnabled)startMusic().catch(()=>{});removeEventListener('pointerdown',unlockMusic);removeEventListener('keydown',unlockMusic)};
+  addEventListener('pointerdown',unlockMusic,{once:true});addEventListener('keydown',unlockMusic,{once:true});
+  document.getElementById('musicToggle').addEventListener('click',async e=>{if(!audioCtx){await startMusic();return}if(audioCtx.state==='running'&&musicEnabled){musicEnabled=false;await audioCtx.suspend();e.currentTarget.textContent='♪ Włącz muzykę'}else{await startMusic();e.currentTarget.textContent='♪ Wyłącz muzykę'}});
 
   function drawPlayer(cx,topY,size){
     const px=cx+player.nx*size*.43,py=topY+player.ny*size*.17;
@@ -204,6 +243,13 @@
     [[-.30,-.06,'#f1e5aa'],[-.33,-.01,'#e8b3a1'],[-.27,-.01,'#fff4bd'],[.30,-.02,'#f2e7c1'],[.28,.05,'#e4a4a0']].forEach(p=>{const x=cx+p[0]*size,y=topY+p[1]*size;ellipse(x,y,1.7,1.7,p[2]);ellipse(x+3,y,1.2,1.2,p[2])});
     requestAnimationFrame(draw);
   }
+  loadProgress();
+  document.getElementById('auraName').textContent=equippedAura||'Brak';
+  renderInventory();
+  setInterval(saveProgress,5000);
+  addEventListener('pagehide',saveProgress);
+  addEventListener('beforeunload',saveProgress);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgress()});
   requestAnimationFrame(draw);
 })();
 </script>

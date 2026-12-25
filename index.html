@@ -95,26 +95,30 @@ import * as THREE from 'three';
   function rvariant(n){return (Math.sin(n*9.17)*43758)%1}
   const trees=[createTree(-6.5,-2.5,1.15,0),createTree(5.8,-4.8,.95,1),createTree(1,-7.6,.78,2),createTree(-7.5,4.8,.72,3)];
 
-  // Continuous ground grass cover across the entire playable island.
+  // Continuous, dense ground grass cover, including the map edge.
   const bladeGeo=new THREE.BufferGeometry();
-  const bladeVerts=new Float32Array([-0.038,0,0, .038,0,0, -.020,.48,.018, .020,.48,.018, .038,0,0, .020,.48,.018, .092,.34,.024]);
+  const bladeVerts=new Float32Array([-0.032,0,0, .032,0,0, -.022,.58,.018, .022,.58,.018, .032,0,0, .022,.58,.018, .112,.44,.026]);
   bladeGeo.setAttribute('position',new THREE.BufferAttribute(bladeVerts,3));bladeGeo.computeVertexNormals();
   const grassMaterials=[
+    new THREE.MeshStandardMaterial({color:0x587934,roughness:.98,side:THREE.DoubleSide}),
     new THREE.MeshStandardMaterial({color:0x66853b,roughness:.96,side:THREE.DoubleSide}),
     new THREE.MeshStandardMaterial({color:0x78994a,roughness:.96,side:THREE.DoubleSide}),
-    new THREE.MeshStandardMaterial({color:0x91ad55,roughness:.96,side:THREE.DoubleSide}),
-    new THREE.MeshStandardMaterial({color:0x50782f,roughness:.96,side:THREE.DoubleSide})
+    new THREE.MeshStandardMaterial({color:0x91ad55,roughness:.94,side:THREE.DoubleSide}),
+    new THREE.MeshStandardMaterial({color:0x50782f,roughness:.98,side:THREE.DoubleSide}),
+    new THREE.MeshStandardMaterial({color:0x3f692b,roughness:.98,side:THREE.DoubleSide})
   ];
-  const grassSpacing=.34;
+  const grassSpacing=.18;
   for(let gi=0;gi<grassMaterials.length;gi++){
     const dummy=new THREE.Object3D();
     const positions=[];
-    for(let x=-10.7;x<=10.7;x+=grassSpacing){
-      for(let z=-10.7;z<=10.7;z+=grassSpacing){
-        const jitterX=(Math.random()-.5)*.18,jitterZ=(Math.random()-.5)*.18;
+    for(let x=-11.85;x<=11.85;x+=grassSpacing){
+      for(let z=-11.85;z<=11.85;z+=grassSpacing){
+        const jitterX=(Math.random()-.5)*.13,jitterZ=(Math.random()-.5)*.13;
         const px=x+jitterX,pz=z+jitterZ;
-        if(Math.hypot(px,pz)>10.45)continue;
-        if(gi!==Math.floor(Math.random()*grassMaterials.length))continue;
+        if(Math.hypot(px,pz)>11.95)continue;
+        // Select a material once per grid cell; six layers of varied blades create dense coverage.
+        const materialIndex=Math.floor(Math.random()*grassMaterials.length);
+        if(gi!==materialIndex)continue;
         positions.push([px,pz]);
       }
     }
@@ -122,9 +126,13 @@ import * as THREE from 'three';
     blades.receiveShadow=true;blades.castShadow=true;
     positions.forEach((p,i)=>{
       const [x,z]=p;
+      const edge=Math.hypot(x,z)/11.95;
       dummy.position.set(x,.035,z);
-      dummy.rotation.set((Math.random()-.5)*.12,Math.random()*Math.PI*2,(Math.random()-.5)*.28);
-      dummy.scale.set(.75+Math.random()*1.15,.68+Math.random()*1.05,.75+Math.random()*1.15);
+      const lean=(Math.random()-.5)*.62;
+      const leanOther=(Math.random()-.5)*.38;
+      dummy.rotation.set(leanOther,Math.random()*Math.PI*2,lean);
+      const height=.72+Math.random()*1.08+(1-edge)*Math.random()*.18;
+      dummy.scale.set(.72+Math.random()*1.08,height,.72+Math.random()*1.08);
       dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix);
     });
     blades.instanceMatrix.needsUpdate=true;

@@ -107,20 +107,20 @@ import * as THREE from 'three';
     const greens=[0x315d24,0x3d722b,0x4d8433,0x5c963e,0x6fa64a];
     const leafShape=new THREE.Shape();leafShape.moveTo(0,-.16);leafShape.quadraticCurveTo(.13,-.08,.10,.06);leafShape.quadraticCurveTo(.06,.17,0,.22);leafShape.quadraticCurveTo(-.06,.17,-.10,.06);leafShape.quadraticCurveTo(-.13,-.08,0,-.16);
     const leafGeo=new THREE.ShapeGeometry(leafShape,3);leafGeo.rotateX(-Math.PI/2);
-    for(let c=0;c<22;c++){const ca=c*2.399+variant*.38,cr=c<7?1.15:1.65+(c%5)*.16;
-      const center=new THREE.Vector3(Math.cos(ca)*cr,5.12+(c%6)*.34,Math.sin(ca)*cr);
+    for(let c=0;c<30;c++){const ca=c*2.399+variant*.38,cr=c<9?1.05:1.55+(c%6)*.12;
+      const center=new THREE.Vector3(Math.cos(ca)*cr,5.02+(c%7)*.28,Math.sin(ca)*cr);
       const mat=new THREE.MeshStandardMaterial({color:greens[(c+variant)%greens.length],roughness:.72,side:THREE.DoubleSide});
-      // Keep the foliage wrapped around branches instead of floating as isolated balls.
-      for(let i=0;i<52;i++){const rr=.35+Math.sqrt(Math.random())*1.15,aa=Math.random()*Math.PI*2;
-        const yy=(Math.random()-.46)*1.18;
-        const twigY=center.y+yy;
+      // Dense, heavily overlapping foliage masses follow the actual branch zones.
+      for(let i=0;i<150;i++){const rr=.18+Math.sqrt(Math.random())*1.38,aa=Math.random()*Math.PI*2;
+        const yy=(Math.random()-.48)*1.42;
         const leaf=new THREE.Mesh(leafGeo,mat);
-        leaf.position.set(center.x+Math.cos(aa)*rr,twigY,center.z+Math.sin(aa)*rr*.78);
-        leaf.scale.setScalar(.72+Math.random()*.72);
-        leaf.rotation.set(-.45+Math.random()*.9,.3+Math.random()*Math.PI*2,-.35+Math.random()*.7);
+        leaf.position.set(center.x+Math.cos(aa)*rr,center.y+yy,center.z+Math.sin(aa)*rr*.86);
+        leaf.scale.setScalar(.58+Math.random()*.68);
+        leaf.rotation.set(-.55+Math.random()*1.1,.3+Math.random()*Math.PI*2,-.45+Math.random()*.9);
         leaf.castShadow=true;leaf.receiveShadow=true;g.add(leaf)}
-      // Small lower and inner tufts prevent visible gaps near the crown and trunk.
-      for(let i=0;i<18;i++){const aa=Math.random()*Math.PI*2,rr=.25+Math.random()*1.05;const leaf=new THREE.Mesh(leafGeo,mat);leaf.position.set(center.x+Math.cos(aa)*rr,center.y-.55-Math.random()*.45,center.z+Math.sin(aa)*rr*.72);leaf.scale.setScalar(.65+Math.random()*.65);leaf.rotation.set(-.6+Math.random()*.7,Math.random()*Math.PI*2,-.25+Math.random()*.5);leaf.castShadow=true;leaf.receiveShadow=true;g.add(leaf)}
+      // Extra lower, inner and outer tuft passes close all holes around the canopy.
+      for(let i=0;i<48;i++){const aa=Math.random()*Math.PI*2,rr=.18+Math.sqrt(Math.random())*1.42;const leaf=new THREE.Mesh(leafGeo,mat);leaf.position.set(center.x+Math.cos(aa)*rr,center.y-.78-Math.random()*.65,center.z+Math.sin(aa)*rr*.82);leaf.scale.setScalar(.60+Math.random()*.62);leaf.rotation.set(-.65+Math.random()*1.1,Math.random()*Math.PI*2,-.45+Math.random()*.8);leaf.castShadow=true;leaf.receiveShadow=true;g.add(leaf)}
+      for(let i=0;i<36;i++){const aa=i/36*Math.PI*2+(Math.random()-.5)*.18,rr=1.12+Math.random()*.48;const leaf=new THREE.Mesh(leafGeo,mat);leaf.position.set(center.x+Math.cos(aa)*rr,center.y+(Math.random()-.5)*1.25,center.z+Math.sin(aa)*rr*.82);leaf.scale.setScalar(.68+Math.random()*.58);leaf.rotation.set(-.5+Math.random()*.9,aa+Math.PI*.5,-.4+Math.random()*.8);leaf.castShadow=true;leaf.receiveShadow=true;g.add(leaf)}
     }
     island.add(g);return g}
   function rvariant(n){return (Math.sin(n*9.17)*43758)%1}

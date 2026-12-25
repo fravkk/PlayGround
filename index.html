@@ -162,7 +162,7 @@
   }
   async function startMusic(){
     if(!audioCtx){
-      audioCtx=new (window.AudioContext||window.webkitAudioContext)();musicGain=audioCtx.createGain();musicGain.gain.value=.34;musicGain.connect(audioCtx.destination);
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();musicGain=audioCtx.createGain();musicGain.gain.value=.50;musicGain.connect(audioCtx.destination);
       musicTimer=setInterval(musicTick,300);
     }
     if(audioCtx.state==='suspended')await audioCtx.resume();
@@ -234,7 +234,7 @@
     let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x;
     let dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touch.y;
     const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
-    const speed=.0075*Math.max(.35,Math.min(1,now/1000));player.nx+=dx*speed;player.ny+=dy*speed*.75;
+    const speed=.011*Math.max(.35,Math.min(1,now/1000));player.nx+=dx*speed;player.ny+=dy*speed*.75;
     // Constrain movement to the ellipse representing the grassy top.
     const ex=Math.max(.01,Math.abs(player.nx)/.82),ey=Math.max(.01,Math.abs(player.ny)/.72);
     if(ex*ex+ey*ey>1){const angle=Math.atan2(player.ny,.82*player.nx);player.nx=.82*Math.cos(angle)/Math.sqrt((Math.cos(angle)/.82)**2+(Math.sin(angle)/.72)**2);player.ny=.72*Math.sin(angle)/Math.sqrt((Math.cos(angle)/.82)**2+(Math.sin(angle)/.72)**2)}

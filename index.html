@@ -83,14 +83,35 @@ import * as THREE from 'three';
   for(let i=0;i<34;i++){const a=i/34*Math.PI*2,r=islandRadius*(.72+Math.random()*0.28);const stone=cylinder(.55+Math.random()*.25,.12,.8+Math.random()*1.2,new THREE.MeshStandardMaterial({color:i%3?0x806d50:0x5e503b,roughness:1}),7);stone.position.set(Math.cos(a)*r,-2.1-Math.random()*1.6,Math.sin(a)*r);stone.rotation.z=(Math.random()-.5)*.5;island.add(stone)}
 
   function createTree(x,z,scale=1,variant=0){const g=new THREE.Group();g.position.set(x,.02,z);g.scale.setScalar(scale);
-    const trunkMat=new THREE.MeshStandardMaterial({color:0x5a3a24,roughness:.82});
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.38,.68,5.6,12,5),trunkMat);trunk.position.y=2.8;trunk.castShadow=true;trunk.receiveShadow=true;g.add(trunk);
-    for(let b=0;b<6;b++){const a=b*1.047+variant*.31,rad=.55+b*.12;const branch=new THREE.Mesh(new THREE.CylinderGeometry(.08,.14,2.15,7),trunkMat);branch.position.set(Math.cos(a)*rad,4.25+b*.12,Math.sin(a)*rad);branch.rotation.z=Math.cos(a)*.68;branch.rotation.x=-Math.sin(a)*.68;branch.castShadow=true;g.add(branch)}
-    const greens=[0x28551f,0x356829,0x477e32,0x5b923e,0x6aa24a];
-    const leafGeo=new THREE.IcosahedronGeometry(.28,1);
-    const clusters=[];
-    for(let c=0;c<11;c++){const ca=c*2.399+variant*.38,cr=c<4?1.15:1.75+((c%3)*.18);const center=new THREE.Vector3(Math.cos(ca)*cr,5.15+(c%4)*.55,Math.sin(ca)*cr);const mat=new THREE.MeshStandardMaterial({color:greens[(c+variant)%greens.length],roughness:.78,side:THREE.DoubleSide});
-      for(let i=0;i<38;i++){const rr=(Math.random()+.3)*1.05,aa=Math.random()*Math.PI*2,yy=(Math.random()-.32)*1.45;const leaf=new THREE.Mesh(leafGeo,mat);leaf.position.set(center.x+Math.cos(aa)*rr,center.y+yy,center.z+Math.sin(aa)*rr*.72);leaf.scale.set(.7+Math.random()*.8,.55+Math.random()*.55,.7+Math.random());leaf.rotation.set(Math.random()*2,Math.random()*Math.PI,Math.random()*2);leaf.castShadow=true;leaf.receiveShadow=true;g.add(leaf)}}
+    // Irregular, textured deciduous trunk and branching structure.
+    const trunkCanvas=document.createElement('canvas');trunkCanvas.width=256;trunkCanvas.height=512;
+    const tc=trunkCanvas.getContext('2d');tc.fillStyle='#4d3523';tc.fillRect(0,0,256,512);
+    for(let i=0;i<180;i++){const yy=Math.random()*512,xx=Math.random()*256;tc.strokeStyle=['#2e2118','#65472e','#80603f','#3b2a1d'][i%4];tc.globalAlpha=.25+Math.random()*.55;tc.lineWidth=1+Math.random()*4;tc.beginPath();tc.moveTo(xx,yy);tc.bezierCurveTo(xx+(Math.random()-.5)*28,yy+30,xx+(Math.random()-.5)*32,yy+70,xx+(Math.random()-.5)*18,yy+110+Math.random()*60);tc.stroke()}tc.globalAlpha=1;
+    const barkTex=new THREE.CanvasTexture(trunkCanvas);barkTex.colorSpace=THREE.SRGBColorSpace;barkTex.wrapS=barkTex.wrapT=THREE.RepeatWrapping;barkTex.repeat.set(2,3);
+    const trunkMat=new THREE.MeshStandardMaterial({color:0x705037,map:barkTex,roughness:.92,bumpMap:barkTex,bumpScale:.075});
+    const trunkGeo=new THREE.CylinderGeometry(.42,.76,5.65,16,9);const trunkPos=trunkGeo.attributes.position;
+    for(let i=0;i<trunkPos.count;i++){const px=trunkPos.getX(i),pz=trunkPos.getZ(i),py=trunkPos.getY(i);const taper=.025*Math.sin(py*2.1+px*3.4)+.018*Math.sin(pz*4.8);trunkPos.setXYZ(i,px*(1+taper),py,pz*(1+taper))}trunkGeo.computeVertexNormals();
+    const trunk=new THREE.Mesh(trunkGeo,trunkMat);trunk.position.y=2.82;trunk.rotation.y=variant*.57;trunk.castShadow=true;trunk.receiveShadow=true;g.add(trunk);
+
+    for(let b=0;b<9;b++){
+      const a=b*2*Math.PI/9+variant*.31,level=3.8+(b%5)*.38,rad=.35+(b%3)*.16;
+      const start=new THREE.Vector3(Math.cos(a)*rad,level,Math.sin(a)*rad);
+      const length=2.15+(b%4)*.42,end=new THREE.Vector3(Math.cos(a)*length,level+1.15+(b%3)*.38,Math.sin(a)*length);
+      const mid=start.clone().lerp(end,.5);mid.y+=.28;
+      const curve=new THREE.CatmullRomCurve3([start,mid,end]);
+      const branch=new THREE.Mesh(new THREE.TubeGeometry(curve,7,.09+(b%3)*.025,7,false),trunkMat);branch.castShadow=true;branch.receiveShadow=true;g.add(branch);
+      for(let s=0;s<2;s++){const sa=a+(s?-.28:.28),p=.68+s*.12,base=start.clone().lerp(end,p);const twigEnd=new THREE.Vector3(base.x+Math.cos(sa)*1.25,base.y+.55+s*.25,base.z+Math.sin(sa)*1.25);const twigCurve=new THREE.CatmullRomCurve3([base,base.clone().lerp(twigEnd,.55).add(new THREE.Vector3(0,.32,0)),twigEnd]);const twig=new THREE.Mesh(new THREE.TubeGeometry(twigCurve,5,.028+s*.012,6,false),trunkMat);twig.castShadow=true;g.add(twig)}
+    }
+
+    // Dense, natural leaf clusters built from actual leaf-shaped geometry, not spheres.
+    const greens=[0x315d24,0x3d722b,0x4d8433,0x5c963e,0x6fa64a];
+    const leafShape=new THREE.Shape();leafShape.moveTo(0,-.16);leafShape.quadraticCurveTo(.13,-.08,.10,.06);leafShape.quadraticCurveTo(.06,.17,0,.22);leafShape.quadraticCurveTo(-.06,.17,-.10,.06);leafShape.quadraticCurveTo(-.13,-.08,0,-.16);
+    const leafGeo=new THREE.ShapeGeometry(leafShape,3);leafGeo.rotateX(-Math.PI/2);
+    for(let c=0;c<15;c++){const ca=c*2.399+variant*.38,cr=c<5?1.05:1.55+(c%4)*.18;
+      const center=new THREE.Vector3(Math.cos(ca)*cr,5.18+(c%5)*.42,Math.sin(ca)*cr);
+      const mat=new THREE.MeshStandardMaterial({color:greens[(c+variant)%greens.length],roughness:.72,side:THREE.DoubleSide});
+      for(let i=0;i<30;i++){const rr=Math.sqrt(Math.random())*1.25,aa=Math.random()*Math.PI*2,yy=(Math.random()-.42)*1.05;const leaf=new THREE.Mesh(leafGeo,mat);leaf.position.set(center.x+Math.cos(aa)*rr,center.y+yy,center.z+Math.sin(aa)*rr*.82);leaf.scale.setScalar(.7+Math.random()*.95);leaf.rotation.set(Math.random()*Math.PI,.3+Math.random()*Math.PI*2,Math.random()*Math.PI);leaf.castShadow=true;leaf.receiveShadow=true;g.add(leaf)}
+    }
     island.add(g);return g}
   function rvariant(n){return (Math.sin(n*9.17)*43758)%1}
   const trees=[createTree(-6.5,-2.5,1.15,0),createTree(5.8,-4.8,.95,1),createTree(1,-7.6,.78,2),createTree(-7.5,4.8,.72,3)];

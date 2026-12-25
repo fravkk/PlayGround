@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Latająca Wyspa</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: linear-gradient(#68cbe9 0%, #a9dcdf 55%, #f6dfb4 100%);
+      font-family: Georgia, "Times New Roman", serif;
+      touch-action: none;
+    }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .title {
+      position: fixed; z-index: 2; left: 32px; top: 28px;
+      color: rgba(255,255,255,.94); pointer-events: none;
+      text-shadow: 0 2px 10px rgba(31,89,106,.28);
+    }
+    .title h1 { margin: 0; font-size: clamp(20px,3vw,38px); font-weight: 600; letter-spacing: .02em; }
+    .title p { margin: 6px 0 0; font-family: system-ui,sans-serif; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; opacity: .75; }
+    .hint {
+      position: fixed; z-index: 2; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      color: rgba(255,255,255,.9); border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
+      background: rgba(37,92,111,.16); backdrop-filter: blur(8px); padding: 9px 15px;
+      font: 12px system-ui,sans-serif; opacity: 0; animation: hint 5s 1.2s ease forwards;
+      white-space: nowrap;
+    }
+    @keyframes hint { 0%,100% { opacity:0 } 12%,82% { opacity:1 } }
+    @media (max-width:600px) { .title { left:18px; top:18px } .hint { bottom:14px } }
+  </style>
+</head>
+<body>
+  <canvas id="world" aria-label="Latająca wyspa z trawą i drzewami"></canvas>
+  <div class="title"><h1>Wolne Niebo</h1><p>krajobraz pośród chmur</p></div>
+  <div class="hint">przesuń, aby obejrzeć wyspę</div>
+<script>
+(() => {
+  const canvas = document.getElementById('world');
+  const ctx = canvas.getContext('2d');
+  let w = 0, h = 0, dpr = 1;
+  let pointerX = 0, pointerY = 0, targetX = 0, targetY = 0;
+  const start = performance.now();
+
+  const rand = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    w = innerWidth; h = innerHeight;
+    canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  addEventListener('resize', resize); resize();
+  addEventListener('pointermove', e => { targetX=(e.clientX/w-.5)*2; targetY=(e.clientY/h-.5)*2; });
+  addEventListener('pointerleave', () => { targetX=targetY=0; });
+
+  function ellipse(cx, cy, rx, ry, fill) {
+    ctx.beginPath(); ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); ctx.fillStyle=fill; ctx.fill();
+  }
+  function cloud(cx, cy, s, alpha=.55) {
+    ctx.save(); ctx.globalAlpha=alpha;
+    ellipse(cx,cy,s*.30,s*.12,'#fff'); ellipse(cx-s*.26,cy+s*.02,s*.26,s*.10,'#fff'); ellipse(cx+s*.24,cy+s*.03,s*.28,s*.11,'#fff');
+    ellipse(cx-s*.10,cy-s*.06,s*.24,s*.16,'#fff'); ellipse(cx+.12*s,cy-.04*s,s*.20,s*.14,'#fff');
+    ctx.restore();
+  }
+  function poly(points, fill, stroke) {
+    ctx.beginPath(); ctx.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++) ctx.lineTo(points[i][0],points[i][1]);
+    ctx.closePath(); ctx.fillStyle=fill; ctx.fill();
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+  }
+
+  function drawTree(x,y,s,scale=1) {
+    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale);
+    // trunk
+    const trunk=ctx.createLinearGradient(-7*s,0,8*s,0);
+    trunk.addColorStop(0,'#604125'); trunk.addColorStop(.5,'#a16d3b'); trunk.addColorStop(1,'#4a3525');
+    ctx.fillStyle=trunk;
+    ctx.beginPath(); ctx.moveTo(-5*s,-50*s); ctx.lineTo(-3*s,2*s); ctx.quadraticCurveTo(0,7*s,4*s,2*s); ctx.lineTo(7*s,-51*s); ctx.closePath(); ctx.fill();
+    // branches
+    ctx.strokeStyle='#74502e'; ctx.lineWidth=3*s; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(0,-38*s); ctx.lineTo(-21*s,-66*s); ctx.moveTo(2*s,-44*s); ctx.lineTo(22*s,-70*s); ctx.stroke();
+    // foliage clusters, slightly irregular
+    const leaf = ['#315d2d','#3d7435','#4d873d','#2c5529'];
+    const clusters=[[-14,-73,25],[10,-81,28],[28,-66,23],[-30,-61,20],[2,-53,24],[16,-58,20],[-5,-97,21]];
+    clusters.forEach((c,i)=>{ ellipse(c[0]*s,c[1]*s,c[2]*s,c[2]*.82*s,leaf[i%leaf.length]); });
+    // highlights
+    ellipse(-15*s,-78*s,8*s,4*s,'rgba(150,184,97,.22)'); ellipse(10*s,-91*s,7*s,3*s,'rgba(167,195,103,.18)');
+    ctx.restore();
+  }
+
+  function draw(now) {
+    const t=(now-start)/1000;
+    pointerX += (targetX-pointerX)*.035; pointerY += (targetY-pointerY)*.035;
+
+    const sky=ctx.createLinearGradient(0,0,0,h);
+    sky.addColorStop(0,'#65bee1'); sky.addColorStop(.58,'#b7dde0'); sky.addColorStop(1,'#f1d2a5');
+    ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
+
+    // distant sun glow
+    const sx=w*(.78+pointerX*.01), sy=h*.16;
+    let glow=ctx.createRadialGradient(sx,sy,10,sx,sy,170);
+    glow.addColorStop(0,'rgba(255,244,190,.72)'); glow.addColorStop(.35,'rgba(255,238,174,.18)'); glow.addColorStop(1,'rgba(255,238,174,0)');
+    ctx.fillStyle=glow; ctx.fillRect(sx-180,sy-180,360,360);
+
+    // drifting clouds
+    cloud(w*.12+(t*3%80)-40,h*.22,80,.24); cloud(w*.82-Math.sin(t*.08)*18,h*.31,110,.32);
+    cloud(w*.48+Math.sin(t*.05)*14,h*.11,55,.18);
+
+    const cx=w*.5+pointerX*10, cy=h*.48+pointerY*5+Math.sin(t*.7)*3;
+    const base=Math.min(w,h); const size=base*.78;
+
+    // island shadow and lower clouds
+    ellipse(cx,cy+size*.32,size*.50,size*.10,'rgba(66,98,103,.10)');
+    cloud(cx-size*.36,cy+size*.38,size*.52,.42); cloud(cx+size*.30,cy+size*.34,size*.48,.36);
+
+    // rock underside
+    const topY=cy-size*.06;
+    const rockTop=[[cx-size*.40,topY+size*.03],[cx-size*.26,topY-size*.19],[cx+size*.04,topY-size*.20],[cx+size*.34,topY-size*.08],[cx+size*.41,topY+size*.03],[cx+size*.24,topY+size*.20],[cx+size*.06,topY+size*.29],[cx-size*.14,topY+size*.23]];
+    // underside jagged silhouette
+    poly([[cx-size*.41,topY],[cx-size*.34,topY+size*.18],[cx-size*.24,topY+size*.34],[cx-size*.12,topY+size*.44],[cx-size*.02,topY+size*.30],[cx+size*.09,topY+size*.49],[cx+size*.18,topY+size*.31],[cx+size*.31,topY+size*.17],[cx+size*.40,topY],[cx+size*.24,topY+size*.16],[cx+size*.08,topY+size*.18],[cx-size*.05,topY+size*.28],[cx-size*.18,topY+size*.15]],'#705d45');
+    // rocky facets
+    poly([[cx-size*.41,topY],[cx-size*.24,topY+size*.34],[cx-size*.12,topY+size*.44],[cx-size*.05,topY+size*.28],[cx-size*.18,topY+size*.15]],'#80694e');
+    poly([[cx-size*.05,topY+size*.28],[cx+size*.09,topY+size*.49],[cx+size*.18,topY+size*.31],[cx+size*.07,topY+size*.20]],'#5a4b38');
+    poly([[cx+size*.18,topY+size*.31],[cx+size*.31,topY+size*.17],[cx+size*.40,topY],[cx+size*.24,topY+size*.16]],'#91805e');
+
+    // soil rim
+    ctx.beginPath(); ctx.ellipse(cx,topY,size*.43,size*.18,0,0,Math.PI*2); ctx.fillStyle='#5c4931'; ctx.fill();
+
+    // grassy top
+    ctx.beginPath(); ctx.ellipse(cx,topY-size*.018,size*.43,size*.17,0,0,Math.PI*2);
+    const grass=ctx.createRadialGradient(cx-size*.10,topY-size*.08,10,cx,topY, size*.46);
+    grass.addColorStop(0,'#91a94c'); grass.addColorStop(.55,'#78933e'); grass.addColorStop(1,'#58732f');
+    ctx.fillStyle=grass; ctx.fill();
+    ctx.strokeStyle='#a5b96a'; ctx.lineWidth=2; ctx.stroke();
+
+    // grass texture
+    for(let i=0;i<90;i++){
+      const a=rand(i*4)*Math.PI*2, rr=Math.sqrt(rand(i*4+1))*size*.39;
+      const x=cx+Math.cos(a)*rr, y=topY-size*.018+Math.sin(a)*rr*.38;
+      const hh=2+rand(i*7)*5;
+      ctx.strokeStyle=rand(i)>.5?'rgba(69,105,45,.45)':'rgba(170,190,91,.38)'; ctx.lineWidth=.7;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+(rand(i*9)-.5)*3,y-hh); ctx.stroke();
+    }
+
+    // trees cast soft shadows
+    ctx.save(); ctx.globalAlpha=.14; ellipse(cx-size*.12,topY+size*.025,28*size/800,8*size/800,'#26361e'); ellipse(cx+size*.21,topY+size*.03,21*size/800,7*size/800,'#26361e'); ctx.restore();
+
+    drawTree(cx-size*.14, topY+size*.01, size/800*.95, .9);
+    drawTree(cx+size*.17, topY-size*.045, size/800*.85, .78);
+
+    // small flowers
+    [[-.30,-.06,'#f1e5aa'],[-.33,-.01,'#e8b3a1'],[-.27,-.01,'#fff4bd'],[.30,-.02,'#f2e7c1'],[.28,.05,'#e4a4a0']].forEach(p=>{
+      const x=cx+p[0]*size, y=topY+p[1]*size;
+      ellipse(x,y,1.7,1.7,p[2]); ellipse(x+3,y,1.2,1.2,p[2]);
+    });
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

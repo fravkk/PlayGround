@@ -16,9 +16,9 @@
     .inventory { position:fixed; z-index:7; left:18px; top:92px; width:184px; }
     .inv-title { color:#fff; font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; margin:0 0 8px 8px; text-shadow:0 2px 8px #31586766; }
     .inv-list { display:flex; flex-direction:column; gap:7px; }
-    .inv-item { width:184px; height:52px; border:1px solid #ffffff55; border-radius:12px; background:#315f6bcc; backdrop-filter:blur(8px); box-shadow:0 7px 18px #315a5a33; color:#fff; display:flex; align-items:center; gap:9px; padding:7px 9px; cursor:pointer; transition:.16s; }
+    .inv-item { width:184px; height:44px; border:1px solid #ffffff55; border-radius:10px; background:#315f6bcc; backdrop-filter:blur(8px); box-shadow:0 7px 18px #315a5a33; color:#fff; display:flex; align-items:center; gap:7px; padding:5px 7px; cursor:pointer; transition:.16s; }
     .inv-item:active { transform:scale(.97); }
-    .inv-orb { width:36px; height:36px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff 0 5%,#dcecff 17%,#86b9d8 38%,#6b7fba 75%,#fff 76%); border:2px solid #ffffffaa; box-shadow:0 0 12px #a9d8ff88; flex:none; }
+    .inv-orb { width:28px; height:28px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff 0 5%,#dcecff 17%,#86b9d8 38%,#6b7fba 75%,#fff 76%); border:2px solid #ffffffaa; box-shadow:0 0 10px #a9d8ff88; flex:none; }
     .inv-item div:last-child { min-width:0; }
     .inv-item strong { display:block; font-family:Georgia,serif; font-size:14px; }
     .inv-item small { display:block; margin-top:2px; font-size:9px; opacity:.72; }
@@ -41,7 +41,7 @@
     .status { position:fixed;z-index:4;right:20px;top:24px;min-width:150px;text-align:right;color:#fff;text-shadow:0 2px 8px #31586766;pointer-events:none; }.status span{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;opacity:.72}.status strong{display:block;margin-top:4px;font-family:Georgia,serif;font-size:20px}
     .touch-pad { display:none;position:fixed;z-index:6;left:14px;bottom:max(14px,env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:#ffffff12;border:1px solid #ffffff22 }.touch-pad::after { content:"";position:absolute;width:44px;height:44px;left:37px;top:37px;border-radius:50%;background:#fff3;border:1px solid #fff5 }
     #crosshair { position:fixed; z-index:3; left:50%; top:50%; width:5px; height:5px; transform:translate(-50%,-50%); border:1px solid #ffffffaa; border-radius:50%; pointer-events:none; }
-    @media (max-width:760px),(pointer:coarse) { .touch-pad{display:block}.title{left:14px;top:12px}.title p{display:none}.status{right:12px;top:14px}.inventory{left:10px;top:58px}.inv-title{font-size:9px}.inv-item{width:148px;height:46px}.inv-empty{width:148px;height:46px}.stats-card{left:158px;top:18px;width:150px}.bottom-ui{bottom:max(8px,env(safe-area-inset-bottom));gap:6px}.wheel-wrap,.wheel{width:148px;height:148px}.wheel::after{inset:34px}.controls{width:126px}.music-toggle{right:12px;top:62px}.touch-pad{width:92px;height:92px}.touch-pad::after{width:36px;height:36px;left:27px;top:27px} }
+    @media (max-width:760px),(pointer:coarse) { .touch-pad{display:block}.title{left:14px;top:12px}.title p{display:none}.status{right:12px;top:14px}.inventory{left:10px;top:58px}.inv-title{font-size:9px}.inv-item{width:148px;height:40px}.inv-empty{width:148px;height:40px}.inv-orb{width:24px;height:24px}.stats-card{left:158px;top:18px;width:150px}.bottom-ui{bottom:max(8px,env(safe-area-inset-bottom));gap:6px}.wheel-wrap,.wheel{width:148px;height:148px}.wheel::after{inset:34px}.controls{width:126px}.music-toggle{right:12px;top:62px}.touch-pad{width:92px;height:92px}.touch-pad::after{width:36px;height:36px;left:27px;top:27px} }
   </style>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -99,10 +99,27 @@ import * as THREE from 'three';
 
   const keys={},touch={x:0,y:0};let yaw=0,pitch=-.08;const player={x:0,z:4.5};
   addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-  let lookPointer=null;
-  canvas.addEventListener('pointerdown',e=>{if(matchMedia('(pointer:fine)').matches)lookPointer=e.pointerId});
-  addEventListener('pointermove',e=>{if(lookPointer===e.pointerId){yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-.55,Math.min(.48,pitch))}});
-  addEventListener('pointerup',()=>lookPointer=null);
+  let lookPointer=null,lookLastX=0,lookLastY=0;
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch'||matchMedia('(pointer:fine)').matches){
+      lookPointer=e.pointerId;
+      lookLastX=e.clientX;
+      lookLastY=e.clientY;
+      canvas.setPointerCapture?.(e.pointerId);
+    }
+  });
+  addEventListener('pointermove',e=>{
+    if(lookPointer!==e.pointerId)return;
+    const dx=e.clientX-lookLastX;
+    const dy=e.clientY-lookLastY;
+    lookLastX=e.clientX;
+    lookLastY=e.clientY;
+    yaw-=dx*.0042;
+    pitch-=dy*.0034;
+    pitch=Math.max(-.55,Math.min(.48,pitch));
+  });
+  addEventListener('pointerup',e=>{if(lookPointer===e.pointerId)lookPointer=null});
+  addEventListener('pointercancel',e=>{if(lookPointer===e.pointerId)lookPointer=null});
 
   const touchPad=document.getElementById('touchPad');
   touchPad.addEventListener('pointerdown',e=>{touchPad.setPointerCapture(e.pointerId);updateTouch(e)});

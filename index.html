@@ -178,6 +178,12 @@
       noise.start(now);
     }
 
+    function randomDisplayNumber() {
+      return Math.random()<.33
+        ? Math.floor(Math.random()*90)+10
+        : Math.floor(Math.random()*10);
+    }
+
     function reelTick(pitch=400) {
       const ctx=getAudioContext();
       const now=ctx.currentTime;
@@ -222,14 +228,14 @@
       slots.forEach((el,i)=>{
         const speed=58+i*9;
         intervals[i]=setInterval(()=>{
-          el.textContent=Math.floor(Math.random()*100);
+          el.textContent=randomDisplayNumber();
           reelTick(300+i*65);
         },speed);
       });
       setTimeout(()=>{
         intervals.forEach(clearInterval);
         slots.forEach(el=>{
-          el.textContent=Math.floor(Math.random()*100);
+          el.textContent=randomDisplayNumber();
           el.parentElement.classList.add('flash');
           setTimeout(()=>el.parentElement.classList.remove('flash'),300);
         });

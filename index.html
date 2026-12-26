@@ -185,11 +185,44 @@ import * as THREE from 'three';
     blades.instanceMatrix.needsUpdate=true;
     island.add(blades);
   }
+
+  // Central pond and wooden bridge.
+  const pondRadius=5.8;
+  const pondBank=new THREE.Mesh(
+    new THREE.CylinderGeometry(pondRadius+.65,pondRadius+.65,.18,64),
+    new THREE.MeshStandardMaterial({color:0x6a6041,roughness:1})
+  );
+  pondBank.position.set(0,.075,0);pondBank.receiveShadow=true;pondBank.castShadow=true;island.add(pondBank);
+  const pond=new THREE.Mesh(
+    new THREE.CylinderGeometry(pondRadius,pondRadius,.12,64),
+    new THREE.MeshPhysicalMaterial({color:0x2e8fa1,roughness:.18,metalness:.05,transparent:true,opacity:.92,clearcoat:.35,clearcoatRoughness:.12})
+  );
+  pond.position.set(0,.19,0);pond.receiveShadow=true;island.add(pond);
+  const pondRim=new THREE.Mesh(
+    new THREE.TorusGeometry(pondRadius+.28,.12,8,64),
+    new THREE.MeshStandardMaterial({color:0x6f7153,roughness:.95})
+  );
+  pondRim.position.set(0,.21,0);pondRim.rotation.x=Math.PI/2;pondRim.receiveShadow=true;island.add(pondRim);
+
+  const bridge=new THREE.Group();bridge.position.set(0,.42,0);bridge.rotation.y=0;
+  const bridgeMat=new THREE.MeshStandardMaterial({color:0x8a5a32,roughness:.82});
+  const bridgeDarkMat=new THREE.MeshStandardMaterial({color:0x59351f,roughness:.9});
+  for(let i=-5;i<=5;i++){
+    const plank=new THREE.Mesh(new THREE.BoxGeometry(1.18,.16,2.15),i%2?bridgeMat:bridgeDarkMat);
+    plank.position.set(i*1.15,.02,0);plank.rotation.z=(Math.random()-.5)*.018;plank.rotation.y=(Math.random()-.5)*.018;
+    plank.castShadow=true;plank.receiveShadow=true;bridge.add(plank);
+  }
+  for(const x of [-5.85,5.85]){
+    const beam=new THREE.Mesh(new THREE.BoxGeometry(.18,.22,2.35),bridgeDarkMat);
+    beam.position.set(x,.12,0);beam.castShadow=true;beam.receiveShadow=true;bridge.add(beam);
+  }
+  island.add(bridge);
+
   const clouds=[];
   function makeCloud(x,y,z,s){const g=new THREE.Group();g.position.set(x,y,z);for(let i=0;i<6;i++){const m=new THREE.Mesh(new THREE.SphereGeometry((2+Math.random()*1.7)*s,12,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.72}));m.position.set((i-3)*2*s,.3*Math.sin(i),Math.random()*1.2*s);g.add(m)}scene.add(g);clouds.push(g)}
   makeCloud(-36,11,-48,1.2);makeCloud(40,15,-64,.9);makeCloud(-16,9,-76,1.5);
 
-  const keys={},touch={x:0,y:0};let yaw=0,pitch=-.08;const player={x:0,z:4.5};
+  const keys={},touch={x:0,y:0};let yaw=0,pitch=-.08;const BRIDGE_SPAWN={x:0,z:0};const player={x:BRIDGE_SPAWN.x,z:BRIDGE_SPAWN.z};
 
   function createPlayer(){const g=new THREE.Group();g.position.set(player.x,0,player.z);
     const cloth=new THREE.MeshStandardMaterial({color:0x315c70,roughness:.72});const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.85});const dark=new THREE.MeshStandardMaterial({color:0x20272a,roughness:.8});
@@ -241,7 +274,11 @@ import * as THREE from 'three';
   function pickAura(){for(const type of AURA_ROLL_ORDER)if(Math.floor(Math.random()*type.denominator)===0)return type.name;return null}
   function renderRollCount(){const el=document.getElementById('rollCount');if(el)el.textContent=totalRolls.toLocaleString('pl-PL')}
   function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({inventory,equippedAura,totalRolls,player:{nx:player.x/islandRadius,nz:player.z/islandRadius},savedAt:Date.now()}))}catch(e){}}
-  function loadProgress(){try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!saved)return;if(Array.isArray(saved.inventory))saved.inventory.forEach(a=>{if(!a||!a.name)return;const type=AURA_TYPES.find(t=>t.name===a.name);if(type&&!inventory.some(x=>x.name===type.name))inventory.push({...type,obtained:a.obtained?new Date(a.obtained):new Date()})});if(saved.equippedAura&&inventory.some(a=>a.name===saved.equippedAura))equippedAura=saved.equippedAura;if(Number.isSafeInteger(saved.totalRolls)&&saved.totalRolls>=0)totalRolls=saved.totalRolls;if(saved.player&&Number.isFinite(saved.player.nx)&&Number.isFinite(saved.player.nz)){player.x=Math.max(-32,Math.min(32,saved.player.nx*islandRadius));player.z=Math.max(-32,Math.min(32,saved.player.nz*islandRadius))}renderRollCount()}catch(e){}}
+  function loadProgress(){try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!saved){player.x=BRIDGE_SPAWN.x;player.z=BRIDGE_SPAWN.z;return}if(Array.isArray(saved.inventory))saved.inventory.forEach(a=>{if(!a||!a.name)return;const type=AURA_TYPES.find(t=>t.name===a.name);if(type&&!inventory.some(x=>x.name===type.name))inventory.push({...type,obtained:a.obtained?new Date(a.obtained):new Date()})});if(saved.equippedAura&&inventory.some(a=>a.name===saved.equippedAura))equippedAura=saved.equippedAura;if(Number.isSafeInteger(saved.totalRolls)&&saved.totalRolls>=0)totalRolls=saved.totalRolls;
+    // Always enter on the center of the bridge; saved map position is intentionally ignored.
+    player.x=BRIDGE_SPAWN.x;player.z=BRIDGE_SPAWN.z;
+    if(playerModel)playerModel.position.set(player.x,0,player.z);
+    renderRollCount()}catch(e){player.x=BRIDGE_SPAWN.x;player.z=BRIDGE_SPAWN.z}}
   function addAuraToInventory(name){const type=AURA_TYPES.find(a=>a.name===name);if(!type||inventory.some(a=>a.name===name))return;inventory.push({...type,obtained:new Date()});renderInventory();saveProgress()}
   function renderInventory(){const list=document.getElementById('invList');if(!inventory.length){list.innerHTML='<div class="inv-empty">Brak zdobytych aur</div>';return}list.innerHTML='';inventory.forEach((a,i)=>{const isEquipped=equippedAura===a.name;const el=document.createElement('div');el.className='inv-item'+(isEquipped?' equipped':'');el.innerHTML=`<div class="inv-orb"></div><div><strong>${a.name}</strong><small>Szansa ${a.chance}</small></div>${isEquipped?'<span class="equipped-mark">ZAŁ.</span>':''}`;el.addEventListener('click',()=>toggleAura(i));list.appendChild(el)})}
   function toggleAura(i){const a=inventory[i];equippedAura=equippedAura===a.name?null:a.name;document.getElementById('auraName').textContent=equippedAura||'Brak';showStats(i);renderInventory();updateAura();saveProgress()}
@@ -301,7 +338,9 @@ import * as THREE from 'three';
   loadProgress();document.getElementById('auraName').textContent=equippedAura||'Brak';renderInventory();setInterval(saveProgress,5000);addEventListener('pagehide',saveProgress);addEventListener('beforeunload',saveProgress);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgress()});
 
   function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
-  function canStand(x,z){if(Math.hypot(x,z)>32)return false;return !trees.some(t=>{const dx=x-t.position.x,dz=z-t.position.z;return Math.hypot(dx,dz)<1.45})}
+  function canStand(x,z){if(Math.hypot(x,z)>32)return false;
+    // The pond is represented by an overlapping walkable bridge; the rest of the island remains open.
+    return !trees.some(t=>{const dx=x-t.position.x,dz=z-t.position.z;return Math.hypot(dx,dz)<1.45})}
 
   let last=performance.now();
   function animate(now){requestAnimationFrame(animate);const dt=Math.min(.05,(now-last)/1000);last=now;

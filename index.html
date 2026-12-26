@@ -220,26 +220,34 @@ import * as THREE from 'three';
     const dummy=new THREE.Object3D();
 
     const clumps=[];
-    for(let c=0;c<16;c++){const a=c/16*Math.PI*2+variant*.37+(c%3-.8)*.16;const radial=c<5?1.05:1.72+(c%4)*.18;clumps.push(new THREE.Vector3(Math.cos(a)*radial,5.25+(c%5)*.38,Math.sin(a)*radial*.88))}
-    clumps.push(new THREE.Vector3(0,7.12,0),new THREE.Vector3(.55,6.35,.25),new THREE.Vector3(-.65,5.95,-.45));
+    for(let c=0;c<24;c++){const a=c/24*Math.PI*2+variant*.37+(c%3-.8)*.16;const radial=c<7?1.15:2.05+(c%5)*.18;clumps.push(new THREE.Vector3(Math.cos(a)*radial,5.05+(c%6)*.34,Math.sin(a)*radial*.96))}
+    clumps.push(new THREE.Vector3(0,7.35,0),new THREE.Vector3(.75,6.55,.28),new THREE.Vector3(-.82,6.15,-.48));
+
+    // Extra side lobes make the crowns wider and keep them leafy from every angle.
+    for(let c=0;c<12;c++){
+      const a=c/12*Math.PI*2+variant*.29;
+      const radial=2.15+(c%3)*.32;
+      clumps.push(new THREE.Vector3(Math.cos(a)*radial,4.85+(c%4)*.42,Math.sin(a)*radial*.82));
+    }
 
     for(let matIndex=0;matIndex<greens.length;matIndex++){
       const mat=new THREE.MeshStandardMaterial({color:greens[matIndex],roughness:.78,side:THREE.DoubleSide});
-      const leaves=new THREE.InstancedMesh(leafGeo,mat,1900);leaves.castShadow=false;leaves.receiveShadow=true;
+      const leaves=new THREE.InstancedMesh(leafGeo,mat,2800);leaves.castShadow=false;leaves.receiveShadow=true;
       let instanceIndex=0;
       for(let c=0;c<clumps.length;c++){
         if(c%greens.length!==matIndex)continue;
         const center=clumps[c];
-        for(let i=0;i<100;i++){
+        const sideBoost=c>=24?145:115;
+        for(let i=0;i<sideBoost;i++){
           let u=Math.random()*2-1,v=Math.random()*2-1,w=Math.random()*2-1;const len=Math.sqrt(u*u+v*v+w*w)||1;u/=len;v/=len;w/=len;
-          const rr=.55+Math.pow(Math.random(),.68)*1.15,sx=.82+(c%3)*.18,sz=.72+(c%4)*.14;
-          dummy.position.set(center.x+u*rr*sx,center.y+v*rr*.72,center.z+w*rr*sz);
-          const s=.50+Math.random()*.72;dummy.scale.set(s*(.9+Math.random()*.32),s,s*(.9+Math.random()*.32));
+          const rr=.58+Math.pow(Math.random(),.68)*1.38,sx=1.02+(c%3)*.16,sz=.88+(c%4)*.14;
+          dummy.position.set(center.x+u*rr*sx,center.y+v*rr*.78,center.z+w*rr*sz);
+          const s=.52+Math.random()*.78;dummy.scale.set(s*(.9+Math.random()*.36),s,s*(.9+Math.random()*.36));
           dummy.rotation.set(-.85+Math.random()*1.7,Math.random()*Math.PI*2,-.7+Math.random()*1.4);dummy.updateMatrix();leaves.setMatrixAt(instanceIndex++,dummy.matrix);
         }
       }
-      for(let i=0;i<1900-instanceIndex;i++){const a=Math.random()*Math.PI*2,rr=.25+Math.sqrt(Math.random())*2.05;const y=5.15+Math.sin(Math.random()*Math.PI)*1.55+(Math.random()-.5)*.75;
-        dummy.position.set(Math.cos(a)*rr,y,Math.sin(a)*rr*.86);const s=.48+Math.random()*.66;dummy.scale.set(s,s,s);dummy.rotation.set(-.9+Math.random()*1.8,Math.random()*Math.PI*2,-.65+Math.random()*1.3);dummy.updateMatrix();leaves.setMatrixAt(instanceIndex++,dummy.matrix);
+      for(let i=0;i<2800-instanceIndex;i++){const a=Math.random()*Math.PI*2,rr=.25+Math.sqrt(Math.random())*2.55;const y=4.95+Math.sin(Math.random()*Math.PI)*1.72+(Math.random()-.5)*.85;
+        dummy.position.set(Math.cos(a)*rr*1.12,y,Math.sin(a)*rr*.98);const s=.50+Math.random()*.72;dummy.scale.set(s,s,s);dummy.rotation.set(-.9+Math.random()*1.8,Math.random()*Math.PI*2,-.65+Math.random()*1.3);dummy.updateMatrix();leaves.setMatrixAt(instanceIndex++,dummy.matrix);
       }
       leaves.count=instanceIndex;leaves.instanceMatrix.needsUpdate=true;g.add(leaves)
     }

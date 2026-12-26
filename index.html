@@ -140,7 +140,10 @@
     const lever=document.getElementById('lever');
     const slots=[...document.querySelectorAll('.number')];
     let running=false;
+    let nextRollAt=0;
     let audioContext=null;
+    const hint=document.querySelector('.hint');
+    const defaultHint=hint.textContent;
 
     function getAudioContext() {
       if(!audioContext) {
@@ -205,8 +208,14 @@
     }
 
     function roll() {
+      const now=Date.now();
       if(running) return;
+      if(now<nextRollAt) {
+        hint.textContent=`WAIT ${Math.ceil((nextRollAt-now)/1000)}s`;
+        return;
+      }
       running=true;
+      nextRollAt=now+5000;
       leverClick();
       lever.classList.add('running','pulled');
       const intervals=[];
@@ -229,6 +238,16 @@
         setTimeout(()=>lever.classList.remove('running'),220);
         running=false;
       },1700);
+
+      const cooldown=setInterval(()=>{
+        const remaining=nextRollAt-Date.now();
+        if(remaining<=0) {
+          clearInterval(cooldown);
+          hint.textContent=defaultHint;
+        } else {
+          hint.textContent=`WAIT ${Math.ceil(remaining/1000)}s`;
+        }
+      },100);
     }
     lever.addEventListener('click',roll);
     window.addEventListener('keydown',e=>{ if(e.code==='Space'||e.code==='Enter') {e.prevent; roll();} });

@@ -165,7 +165,19 @@
     const slots=[...document.querySelectorAll('.number')];
     let running=false;
     let nextRollAt=0;
-    let coins=0;
+
+    const SAVE_KEY='rng-machine-progress-v1';
+    function loadProgress() {
+      try {
+        const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'{}');
+        return saved && typeof saved==='object' ? saved : {};
+      } catch {
+        return {};
+      }
+    }
+
+    const progress=loadProgress();
+    let coins=Number.isFinite(progress.coins) && progress.coins>=0 ? progress.coins : 0;
     let audioContext=null;
     const hint=document.querySelector('.hint');
     const defaultHint=hint.textContent;
@@ -204,7 +216,17 @@
     }
 
     const coinCount=document.getElementById('coin-count');
+    coinCount.textContent=coins;
     const rewardToast=document.getElementById('reward-toast');
+
+    function saveProgress(extra={}) {
+      try {
+        const saved={...loadProgress(),coins,...extra,updatedAt:Date.now()};
+        localStorage.setItem(SAVE_KEY,JSON.stringify(saved));
+      } catch {
+        // The game remains playable if browser storage is unavailable.
+      }
+    }
 
     function digitOf(value) {
       return String(value).slice(-1);
@@ -230,6 +252,7 @@
       if(!reward) return;
       coins+=reward;
       coinCount.textContent=coins;
+      saveProgress();
       rewardToast.textContent=`+${reward} monet — ${run.length} x cyfra ${run.digit} obok siebie!`;
       rewardToast.classList.add('show');
       clearTimeout(rewardToast.hideTimer);

@@ -94,6 +94,28 @@
     }
     .lever.pulled { transform:translateX(-50%) rotate(32deg); }
     .lever.running { pointer-events:none; }
+    .coins {
+      position:absolute; right:clamp(16px,3vw,42px); top:clamp(14px,3vw,34px);
+      z-index:10; display:flex; align-items:center; gap:9px;
+      color:#f5d36a; font-family:Arial,sans-serif; font-size:clamp(16px,2vw,24px); font-weight:900;
+      letter-spacing:.04em; text-shadow:0 2px 6px #000;
+    }
+    .coin-icon {
+      width:clamp(28px,3.5vw,42px); aspect-ratio:1; border-radius:50%;
+      display:grid; place-items:center; font-size:.72em; color:#5a3d09;
+      background:radial-gradient(circle at 35% 28%,#fff0a1 0 10%,#eebd42 38%,#ad7918 70%,#60400a 100%);
+      border:3px solid #ffd96b; box-shadow:0 4px 10px #000,inset 0 0 5px rgba(255,255,255,.5);
+    }
+    .reward-toast {
+      position:absolute; left:50%; top:19%; transform:translate(-50%,12px);
+      z-index:20; min-width:min(420px,84vw); padding:12px 18px; text-align:center;
+      border:2px solid #d7b34d; border-radius:8px;
+      background:rgba(16,15,12,.94); color:#ffe17c;
+      font-family:Arial,sans-serif; font-size:clamp(13px,1.7vw,18px); font-weight:800;
+      box-shadow:0 8px 25px #000; opacity:0; pointer-events:none;
+      transition:opacity .25s,transform .25s;
+    }
+    .reward-toast.show { opacity:1; transform:translate(-50%,0); }
     .hint {
       position:absolute; left:50%; bottom:3%; transform:translateX(-50%); white-space:nowrap;
       color:#777; font-family:Arial,sans-serif; font-size:12px; letter-spacing:.18em; text-transform:uppercase;
@@ -113,6 +135,8 @@
 <body>
   <main class="game">
     <h1 class="title">RNG MACHINE</h1>
+    <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
+    <div class="reward-toast" id="reward-toast"></div>
     <section class="machine" aria-label="Maszyna losująca">
       <div class="cabinet">
         <div class="marquee">LUCKY SIX</div>
@@ -141,6 +165,7 @@
     const slots=[...document.querySelectorAll('.number')];
     let running=false;
     let nextRollAt=0;
+    let coins=0;
     let audioContext=null;
     const hint=document.querySelector('.hint');
     const defaultHint=hint.textContent;
@@ -176,6 +201,39 @@
       noiseGain.gain.exponentialRampToValueAtTime(.001,now+.05);
       noise.connect(noiseGain).connect(ctx.destination);
       noise.start(now);
+    }
+
+    const coinCount=document.getElementById('coin-count');
+    const rewardToast=document.getElementById('reward-toast');
+
+    function digitOf(value) {
+      return String(value).slice(-1);
+    }
+
+    function findMatchingRun(values) {
+      let best=null;
+      values.forEach((value,index)=>{
+        if(!value) return;
+        const digit=digitOf(value);
+        let end=index;
+        while(end<values.length && digitOf(values[end])===digit) end++;
+        const length=end-index;
+        if(length>=3 && (!best || length>best.length)) best={digit,length,start:index};
+      });
+      return best;
+    }
+
+    function awardForMatch(run) {
+      if(!run) return;
+      const rewards={3:5,4:30,5:330,6:1000};
+      const reward=rewards[run.length];
+      if(!reward) return;
+      coins+=reward;
+      coinCount.textContent=coins;
+      rewardToast.textContent=`+${reward} monet — ${run.length} x cyfra ${run.digit} obok siebie!`;
+      rewardToast.classList.add('show');
+      clearTimeout(rewardToast.hideTimer);
+      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),2600);
     }
 
     function randomDisplayNumber() {
@@ -239,6 +297,8 @@
           el.parentElement.classList.add('flash');
           setTimeout(()=>el.parentElement.classList.remove('flash'),300);
         });
+        const finalValues=slots.map(el=>Number(el.textContent));
+        awardForMatch(findMatchingRun(finalValues));
         winClunk();
         lever.classList.remove('pulled');
         setTimeout(()=>lever.classList.remove('running'),220);

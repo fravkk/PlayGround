@@ -106,6 +106,42 @@
       background:radial-gradient(circle at 35% 28%,#fff0a1 0 10%,#eebd42 38%,#ad7918 70%,#60400a 100%);
       border:3px solid #ffd96b; box-shadow:0 4px 10px #000,inset 0 0 5px rgba(255,255,255,.5);
     }
+    .shop-toggle {
+      position:absolute; right:clamp(16px,3vw,42px); top:clamp(64px,8.5vw,86px);
+      z-index:10; height:38px; padding:0 14px;
+      border:2px solid #77776c; border-radius:7px;
+      background:linear-gradient(#4a4a4e,#26262a); color:#f0ede3;
+      font:900 12px Arial,sans-serif; letter-spacing:.12em; cursor:pointer;
+      box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .shop-toggle:hover { filter:brightness(1.18); }
+    .shop {
+      position:absolute; right:clamp(16px,3vw,42px); top:clamp(108px,13vw,132px);
+      z-index:25; width:min(280px,calc(100vw - 32px));
+      border:3px solid #68686d; border-radius:10px;
+      background:linear-gradient(145deg,#29292d,#151518);
+      box-shadow:0 16px 35px #000,inset 0 0 18px rgba(255,255,255,.04);
+      padding:14px; opacity:0; transform:translateY(-8px); pointer-events:none;
+      transition:opacity .18s,transform .18s;
+      font-family:Arial,sans-serif;
+    }
+    .shop.open { opacity:1; transform:translateY(0); pointer-events:auto; }
+    .shop h2 { margin:0 0 12px; color:#f0ede3; font-size:16px; letter-spacing:.12em; }
+    .upgrade {
+      border:2px solid #55555b; border-radius:8px; background:#1d1d20; padding:10px;
+    }
+    .upgrade-name { color:#ffe17c; font-weight:900; font-size:14px; }
+    .upgrade-actions { display:flex; gap:7px; margin-top:9px; }
+    .shop button { border:0; border-radius:5px; height:34px; font-weight:900; cursor:pointer; }
+    .buy-btn { flex:1; background:#d9b84b; color:#2b2208; }
+    .buy-btn:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
+    .info-btn { width:52px; background:#45454b; color:#fff; }
+    .upgrade-info {
+      display:none; margin-top:9px; padding-top:9px; border-top:1px solid #4c4c51;
+      color:#bbb; font-size:12px; line-height:1.45;
+    }
+    .upgrade-info.show { display:block; }
+    .shop-message { min-height:14px; margin:8px 0 0; color:#d9b84b; font-size:12px; font-weight:bold; }
     .reward-toast {
       position:absolute; left:50%; top:19%; transform:translate(-50%,12px);
       z-index:20; min-width:min(420px,84vw); padding:12px 18px; text-align:center;
@@ -136,6 +172,19 @@
   <main class="game">
     <h1 class="title">RNG MACHINE</h1>
     <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
+    <button class="shop-toggle" id="shop-toggle" aria-expanded="false">UPGRADE SHOP</button>
+    <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
+      <h2>UPGRADE SHOP</h2>
+      <div class="upgrade">
+        <div class="upgrade-name">TURBO ROLL</div>
+        <div class="upgrade-actions">
+          <button class="buy-btn" id="buy-turbo">KUP — 5 MONET</button>
+          <button class="info-btn" id="info-turbo">INFO</button>
+        </div>
+        <div class="upgrade-info" id="turbo-info">Skraca czas przewijania liczb o 0,1 sekundy. Ulepszenie jednorazowe i trwa po wyjściu z gry.</div>
+      </div>
+      <div class="shop-message" id="shop-message"></div>
+    </aside>
     <div class="reward-toast" id="reward-toast"></div>
     <section class="machine" aria-label="Maszyna losująca">
       <div class="cabinet">
@@ -178,6 +227,8 @@
 
     const progress=loadProgress();
     let coins=Number.isFinite(progress.coins) && progress.coins>=0 ? progress.coins : 0;
+    let turboOwned=progress.turboOwned===true;
+    let rollDuration=turboOwned?1600:1700;
     let audioContext=null;
     const hint=document.querySelector('.hint');
     const defaultHint=hint.textContent;
@@ -218,6 +269,43 @@
     const coinCount=document.getElementById('coin-count');
     coinCount.textContent=coins;
     const rewardToast=document.getElementById('reward-toast');
+    const shop=document.getElementById('shop');
+    const shopToggle=document.getElementById('shop-toggle');
+    const turboButton=document.getElementById('buy-turbo');
+    const shopMessage=document.getElementById('shop-message');
+
+    function updateShop() {
+      if(turboOwned) {
+        turboButton.disabled=true;
+        turboButton.textContent='KUPIONE';
+      }
+    }
+
+    shopToggle.addEventListener('click',()=>{
+      const open=shop.classList.toggle('open');
+      shopToggle.setAttribute('aria-expanded',String(open));
+    });
+
+    document.getElementById('info-turbo').addEventListener('click',()=>{
+      document.getElementById('turbo-info').classList.toggle('show');
+    });
+
+    turboButton.addEventListener('click',()=>{
+      if(turboOwned) return;
+      if(coins<5) {
+        shopMessage.textContent='Potrzebujesz jeszcze co najmniej 5 monet.';
+        return;
+      }
+      coins-=5;
+      turboOwned=true;
+      rollDuration=1600;
+      coinCount.textContent=coins;
+      shopMessage.textContent='Turbo Roll kupiony! Losowanie jest szybsze o 0,1 sekundy.';
+      saveProgress({turboOwned:true});
+      updateShop();
+    });
+
+    updateShop();
 
     function saveProgress(extra={}) {
       try {
@@ -326,7 +414,7 @@
         lever.classList.remove('pulled');
         setTimeout(()=>lever.classList.remove('running'),220);
         running=false;
-      },1700);
+      },rollDuration);
 
       const cooldown=setInterval(()=>{
         const remaining=nextRollAt-Date.now();

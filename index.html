@@ -186,43 +186,84 @@ import * as THREE from 'three';
     island.add(blades);
   }
 
-  // Central pond and wooden bridge.
-  const pondRadius=5.8;
-  const pondBank=new THREE.Mesh(
-    new THREE.CylinderGeometry(pondRadius+.65,pondRadius+.65,.18,64),
-    new THREE.MeshStandardMaterial({color:0x6a6041,roughness:1})
-  );
-  pondBank.position.set(0,.075,0);pondBank.receiveShadow=true;pondBank.castShadow=true;island.add(pondBank);
-  const pond=new THREE.Mesh(
-    new THREE.CylinderGeometry(pondRadius,pondRadius,.12,64),
-    new THREE.MeshPhysicalMaterial({color:0x2e8fa1,roughness:.18,metalness:.05,transparent:true,opacity:.92,clearcoat:.35,clearcoatRoughness:.12})
-  );
-  pond.position.set(0,.19,0);pond.receiveShadow=true;island.add(pond);
-  const pondRim=new THREE.Mesh(
-    new THREE.TorusGeometry(pondRadius+.28,.12,8,64),
-    new THREE.MeshStandardMaterial({color:0x6f7153,roughness:.95})
-  );
-  pondRim.position.set(0,.21,0);pondRim.rotation.x=Math.PI/2;pondRim.receiveShadow=true;island.add(pondRim);
+  // Detailed central fountain: tiered stone basin, sculpted nozzle and animated falling water.
+  const fountain=new THREE.Group();fountain.position.set(0,.02,0);island.add(fountain);
+  const stoneMat=new THREE.MeshStandardMaterial({color:0x9b9b8d,roughness:.72,metalness:.03});
+  const stoneDark=new THREE.MeshStandardMaterial({color:0x77796f,roughness:.78});
+  const mossMat=new THREE.MeshStandardMaterial({color:0x60794a,roughness:.92});
 
-  const bridge=new THREE.Group();bridge.position.set(0,.42,0);bridge.rotation.y=0;
-  const bridgeMat=new THREE.MeshStandardMaterial({color:0x8a5a32,roughness:.82});
-  const bridgeDarkMat=new THREE.MeshStandardMaterial({color:0x59351f,roughness:.9});
-  for(let i=-5;i<=5;i++){
-    const plank=new THREE.Mesh(new THREE.BoxGeometry(1.18,.16,2.15),i%2?bridgeMat:bridgeDarkMat);
-    plank.position.set(i*1.15,.02,0);plank.rotation.z=(Math.random()-.5)*.018;plank.rotation.y=(Math.random()-.5)*.018;
-    plank.castShadow=true;plank.receiveShadow=true;bridge.add(plank);
+  function fountainCylinder(radiusTop,radiusBottom,height,y,material,segments=64){
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,height,segments,3),material);
+    mesh.position.y=y;mesh.castShadow=true;mesh.receiveShadow=true;fountain.add(mesh);return mesh;
   }
-  for(const x of [-5.85,5.85]){
-    const beam=new THREE.Mesh(new THREE.BoxGeometry(.18,.22,2.35),bridgeDarkMat);
-    beam.position.set(x,.12,0);beam.castShadow=true;beam.receiveShadow=true;bridge.add(beam);
+
+  fountainCylinder(4.25,4.65,.58,.29,stoneMat);
+  fountainCylinder(3.92,4.18,.34,.72,stoneDark);
+  fountainCylinder(3.72,3.72,.16,.97,mossMat);
+  const basinWater=new THREE.Mesh(
+    new THREE.CircleGeometry(3.62,64),
+    new THREE.MeshPhysicalMaterial({color:0x55b3bf,roughness:.12,metalness:.08,transparent:true,opacity:.78,clearcoat:1,clearcoatRoughness:.08,side:THREE.DoubleSide})
+  );
+  basinWater.rotation.x=-Math.PI/2;basinWater.position.y=1.08;fountain.add(basinWater);
+
+  fountainCylinder(2.15,2.35,.42,1.23,stoneMat);
+  fountainCylinder(1.82,2.08,.28,1.58,stoneDark);
+  fountainCylinder(1.58,1.58,.13,1.79,mossMat);
+  const middleWater=new THREE.Mesh(new THREE.CircleGeometry(1.48,48),new THREE.MeshPhysicalMaterial({color:0x68c4cf,roughness:.12,transparent:true,opacity:.82,clearcoat:1,side:THREE.DoubleSide}));
+  middleWater.rotation.x=-Math.PI/2;middleWater.position.y=1.86;fountain.add(middleWater);
+
+  fountainCylinder(.62,.82,3.15,3.25,stoneMat,48);
+  fountainCylinder(.92,.72,.32,4.68,stoneDark,48);
+  fountainCylinder(.48,.62,.22,4.96,stoneMat,48);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.35,32,16),stoneMat);cap.position.y=5.13;cap.scale.y=.58;cap.castShadow=true;fountain.add(cap);
+
+  for(let i=0;i<18;i++){
+    const a=i/18*Math.PI*2;
+    const gargoyle=new THREE.Mesh(new THREE.SphereGeometry(.11,10,7),stoneDark);
+    gargoyle.position.set(Math.cos(a)*1.72,1.86,Math.sin(a)*1.72);gargoyle.scale.set(.7,1.45,.7);gargoyle.castShadow=true;fountain.add(gargoyle);
   }
-  island.add(bridge);
+
+  const waterMaterial=new THREE.MeshPhysicalMaterial({
+    color:0x84dce6,roughness:.08,metalness:.08,transparent:true,opacity:.78,
+    transmission:.28,thickness:.18,ior:1.33,clearcoat:1,clearcoatRoughness:.05,side:THREE.DoubleSide
+  });
+  const streams=[];
+  function addStream(startRadius,endRadius,height,segments,offset){
+    const pts=[];const radial=1;
+    for(let i=0;i<=segments;i++){
+      const t=i/segments;
+      const radius=startRadius+(endRadius-startRadius)*t;
+      const y=height*(1-t);
+      pts.push(new THREE.Vector3(Math.cos(offset)*radius,y,Math.sin(offset)*radius));
+    }
+    const curve=new THREE.CatmullRomCurve3(pts);
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(curve,36,.035,7,true),waterMaterial);
+    tube.userData={startRadius,endRadius,height,offset};tube.castShadow=false;fountain.add(tube);streams.push(tube);
+  }
+  for(let i=0;i<20;i++){
+    const a=i/20*Math.PI*2;
+    addStream(.38,3.45,4.65,28,a);
+  }
+
+  const droplets=[];
+  const dropGeo=new THREE.SphereGeometry(.055,7,5);
+  for(let i=0;i<80;i++){
+    const drop=new THREE.Mesh(dropGeo,waterMaterial);
+    const a=Math.random()*Math.PI*2,phase=Math.random();
+    drop.userData={a,phase,radius:.4+Math.random()*3.15};drop.scale.setScalar(.55+Math.random()*1.2);drop.visible=false;fountain.add(drop);droplets.push(drop);
+  }
+
+  const rippleMeshes=[];
+  for(let i=0;i<5;i++){
+    const ring=new THREE.Mesh(new THREE.RingGeometry(1+i*.42,1.02+i*.42,.12,64),new THREE.MeshBasicMaterial({color:0xc5f5f6,transparent:true,opacity:.24,side:THREE.DoubleSide,depthWrite:false}));
+    ring.rotation.x=-Math.PI/2;ring.position.y=1.095+i*.002;ring.visible=false;fountain.add(ring);rippleMeshes.push(ring);
+  }
 
   const clouds=[];
   function makeCloud(x,y,z,s){const g=new THREE.Group();g.position.set(x,y,z);for(let i=0;i<6;i++){const m=new THREE.Mesh(new THREE.SphereGeometry((2+Math.random()*1.7)*s,12,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.72}));m.position.set((i-3)*2*s,.3*Math.sin(i),Math.random()*1.2*s);g.add(m)}scene.add(g);clouds.push(g)}
   makeCloud(-36,11,-48,1.2);makeCloud(40,15,-64,.9);makeCloud(-16,9,-76,1.5);
 
-  const keys={},touch={x:0,y:0};let yaw=0,pitch=-.08;const BRIDGE_SPAWN={x:0,z:0};const player={x:BRIDGE_SPAWN.x,z:BRIDGE_SPAWN.z};
+  const keys={},touch={x:0,y:0};let yaw=0,pitch=-.08;const player={x:0,z:4.5};
 
   function createPlayer(){const g=new THREE.Group();g.position.set(player.x,0,player.z);
     const cloth=new THREE.MeshStandardMaterial({color:0x315c70,roughness:.72});const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.85});const dark=new THREE.MeshStandardMaterial({color:0x20272a,roughness:.8});
@@ -274,11 +315,7 @@ import * as THREE from 'three';
   function pickAura(){for(const type of AURA_ROLL_ORDER)if(Math.floor(Math.random()*type.denominator)===0)return type.name;return null}
   function renderRollCount(){const el=document.getElementById('rollCount');if(el)el.textContent=totalRolls.toLocaleString('pl-PL')}
   function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({inventory,equippedAura,totalRolls,player:{nx:player.x/islandRadius,nz:player.z/islandRadius},savedAt:Date.now()}))}catch(e){}}
-  function loadProgress(){try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!saved){player.x=BRIDGE_SPAWN.x;player.z=BRIDGE_SPAWN.z;return}if(Array.isArray(saved.inventory))saved.inventory.forEach(a=>{if(!a||!a.name)return;const type=AURA_TYPES.find(t=>t.name===a.name);if(type&&!inventory.some(x=>x.name===type.name))inventory.push({...type,obtained:a.obtained?new Date(a.obtained):new Date()})});if(saved.equippedAura&&inventory.some(a=>a.name===saved.equippedAura))equippedAura=saved.equippedAura;if(Number.isSafeInteger(saved.totalRolls)&&saved.totalRolls>=0)totalRolls=saved.totalRolls;
-    // Always enter on the center of the bridge; saved map position is intentionally ignored.
-    player.x=BRIDGE_SPAWN.x;player.z=BRIDGE_SPAWN.z;
-    if(playerModel)playerModel.position.set(player.x,0,player.z);
-    renderRollCount()}catch(e){player.x=BRIDGE_SPAWN.x;player.z=BRIDGE_SPAWN.z}}
+  function loadProgress(){try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!saved)return;if(Array.isArray(saved.inventory))saved.inventory.forEach(a=>{if(!a||!a.name)return;const type=AURA_TYPES.find(t=>t.name===a.name);if(type&&!inventory.some(x=>x.name===type.name))inventory.push({...type,obtained:a.obtained?new Date(a.obtained):new Date()})});if(saved.equippedAura&&inventory.some(a=>a.name===saved.equippedAura))equippedAura=saved.equippedAura;if(Number.isSafeInteger(saved.totalRolls)&&saved.totalRolls>=0)totalRolls=saved.totalRolls;if(saved.player&&Number.isFinite(saved.player.nx)&&Number.isFinite(saved.player.nz)){player.x=Math.max(-32,Math.min(32,saved.player.nx*islandRadius));player.z=Math.max(-32,Math.min(32,saved.player.nz*islandRadius))}renderRollCount()}catch(e){}}
   function addAuraToInventory(name){const type=AURA_TYPES.find(a=>a.name===name);if(!type||inventory.some(a=>a.name===name))return;inventory.push({...type,obtained:new Date()});renderInventory();saveProgress()}
   function renderInventory(){const list=document.getElementById('invList');if(!inventory.length){list.innerHTML='<div class="inv-empty">Brak zdobytych aur</div>';return}list.innerHTML='';inventory.forEach((a,i)=>{const isEquipped=equippedAura===a.name;const el=document.createElement('div');el.className='inv-item'+(isEquipped?' equipped':'');el.innerHTML=`<div class="inv-orb"></div><div><strong>${a.name}</strong><small>Szansa ${a.chance}</small></div>${isEquipped?'<span class="equipped-mark">ZAŁ.</span>':''}`;el.addEventListener('click',()=>toggleAura(i));list.appendChild(el)})}
   function toggleAura(i){const a=inventory[i];equippedAura=equippedAura===a.name?null:a.name;document.getElementById('auraName').textContent=equippedAura||'Brak';showStats(i);renderInventory();updateAura();saveProgress()}
@@ -339,7 +376,8 @@ import * as THREE from 'three';
 
   function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
   function canStand(x,z){if(Math.hypot(x,z)>32)return false;
-    // The pond is represented by an overlapping walkable bridge; the rest of the island remains open.
+    // The fountain is a solid obstacle in the center of the island.
+    if(Math.hypot(x,z)<4.75)return false;
     return !trees.some(t=>{const dx=x-t.position.x,dz=z-t.position.z;return Math.hypot(dx,dz)<1.45})}
 
   let last=performance.now();
@@ -364,6 +402,32 @@ import * as THREE from 'three';
       camera.lookAt(lookTarget);camera.rotation.z=0;
     }
     clouds.forEach((c,i)=>{c.position.x+=dt*(.18+i*.03);if(c.position.x>64)c.position.x=-64});
+
+    // Living fountain: oscillating transparent streams, falling droplets and expanding surface ripples.
+    const fountainTime=now*.001;
+    streams.forEach((stream,i)=>{
+      const pulse=.965+.035*Math.sin(fountainTime*2.1+i*.73);
+      stream.scale.set(pulse,1,pulse);
+      stream.material.opacity=.68+.12*Math.sin(fountainTime*3+i*.31);
+    });
+    droplets.forEach((drop,i)=>{
+      const cycle=(drop.userData.phase+fountainTime*.38+i*.0009)%1;
+      const u=cycle;
+      const r=drop.userData.radius;
+      const y=1.08+(5.0*(1-u)-.5*r*r*(1-u));
+      const a=drop.userData.a+Math.sin(fountainTime*.7+i)*.018;
+      drop.position.set(Math.cos(a)*r*(.25+.75*u),Math.max(1.12,y),Math.sin(a)*r*(.25+.75*u));
+      drop.visible=y>1.12&&y<5.05;
+    });
+    rippleMeshes.forEach((ring,i)=>{
+      const p=(fountainTime*.22+i*.19)%1;
+      const scale=.48+p*2.15;
+      ring.scale.set(scale,scale,scale);ring.visible=p>.08;
+      ring.material.opacity=(1-p)*(.16+i*.012);
+    });
+    if(basinWater){basinWater.material.roughness=.10+.025*Math.sin(fountainTime*1.7);basinWater.rotation.z=fountainTime*.025}
+    if(middleWater){middleWater.material.roughness=.11+.018*Math.sin(fountainTime*2.3)}
+
     if(auraParticles){
       auraParticles.position.set(player.x,.25,player.z);
       const type=auraParticles.userData.type;

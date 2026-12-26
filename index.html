@@ -135,7 +135,12 @@ import * as THREE from 'three';
     }
     island.add(g);return g}
   function rvariant(n){return (Math.sin(n*9.17)*43758)%1}
-  const trees=[createTree(-13,-5,1.15,0),createTree(11.6,-9.6,.95,1),createTree(2,-15.2,.78,2),createTree(-15,9.6,.72,3),createTree(20,13,1.05,4),createTree(-21,-17,.88,5),createTree(17,-22,.82,6),createTree(-24,19,.92,7)];
+  const trees=[
+    createTree(-13,-5,1.15,0),createTree(11.6,-9.6,.95,1),createTree(2,-15.2,.78,2),createTree(-15,9.6,.72,3),
+    createTree(20,13,1.05,4),createTree(-21,-17,.88,5),createTree(17,-22,.82,6),createTree(-24,19,.92,7),
+    createTree(-5,-23,.86,8),createTree(25,-3,1.02,9),createTree(-27,-4,.78,10),createTree(7,23,.92,11),
+    createTree(-8,27,.82,12),createTree(27,23,.74,13),createTree(-28,27,.68,14),createTree(0,13,.72,15)
+  ];
 
   // Continuous, dense ground grass cover, including the map edge.
   const bladeGeo=new THREE.BufferGeometry();
@@ -149,7 +154,7 @@ import * as THREE from 'three';
     new THREE.MeshStandardMaterial({color:0x50782f,roughness:.98,side:THREE.DoubleSide}),
     new THREE.MeshStandardMaterial({color:0x3f692b,roughness:.98,side:THREE.DoubleSide})
   ];
-  const grassSpacing=.36;
+  const grassSpacing=.26;
   for(let gi=0;gi<grassMaterials.length;gi++){
     const dummy=new THREE.Object3D();
     const positions=[];

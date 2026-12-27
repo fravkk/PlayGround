@@ -232,6 +232,7 @@
     const slots=[...document.querySelectorAll('.number')];
     let running=false;
     let nextRollAt=0;
+    let rewardTimer=null;
 
     const SAVE_KEY='rng-machine-progress-v1';
     function loadProgress() {
@@ -351,6 +352,27 @@
       return best;
     }
 
+    function showReward(message, reward) {
+      clearTimeout(rewardTimer);
+      coins+=reward;
+      coinCount.textContent=coins;
+      saveProgress();
+
+      rewardToast.textContent=message;
+      rewardToast.classList.add('show');
+      clearTimeout(rewardToast.hideTimer);
+      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+
+      hint.textContent=message;
+      hint.classList.add('reward');
+      rewardTimer=setTimeout(()=>{
+        hint.textContent=defaultHint;
+        hint.classList.remove('reward');
+        slots.forEach(slot=>slot.parentElement.classList.remove('winning'));
+      },3600);
+      winClunk();
+    }
+
     function awardForMatch(run) {
       slots.forEach(slot=>slot.parentElement.classList.remove('winning'));
 
@@ -360,17 +382,7 @@
         for(let i=0;i<slots.length;i++) {
           slots[i].parentElement.classList.add('winning');
         }
-        coins+=5;
-        saveProgress();
-        updateCoins();
-        hint.textContent='BONUS 6 JEDNOCYFROWYCH: +5 MONET';
-        hint.classList.add('reward');
-        rewardTimer=setTimeout(()=>{
-          hint.textContent=defaultHint;
-          hint.classList.remove('reward');
-          slots.forEach(slot=>slot.parentElement.classList.remove('winning'));
-        },3600);
-        playReward();
+        showReward('+5 monet — wszystkie 6 liczb jest jednocyfrowych!',5);
         return;
       }
 
@@ -381,13 +393,7 @@
       const rewards={3:5,4:30,5:330,6:1000};
       const reward=rewards[run.length];
       if(!reward) return;
-      coins+=reward;
-      coinCount.textContent=coins;
-      saveProgress();
-      rewardToast.textContent=`+${reward} monet — ${run.length} x cyfra ${run.digit} obok siebie!`;
-      rewardToast.classList.add('show');
-      clearTimeout(rewardToast.hideTimer);
-      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+      showReward(`+${reward} monet — ${run.length} x cyfra ${run.digit} obok siebie!`,reward);
     }
 
     function randomDisplayNumber() {
@@ -453,7 +459,6 @@
         });
         const finalValues=slots.map(el=>Number(el.textContent));
         awardForMatch(findMatchingRun(finalValues));
-        winClunk();
         lever.classList.remove('pulled');
         setTimeout(()=>lever.classList.remove('running'),220);
         running=false;

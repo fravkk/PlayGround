@@ -726,7 +726,7 @@
         const hasDoubleDigit=finalValues.slice(sequence.start,sequence.start+sequence.length).some(value=>Number(value)>=10);
         const sequenceRewards=hasDoubleDigit
           ? {3:50,4:100,5:400,6:1000}
-          : {3:3,4:10,5:70,6:180,7:450,8:1500,9:3000,10:10000};
+          : {3:10,4:10,5:70,6:180,7:450,8:1500,9:3000,10:10000};
         const reward=sequenceRewards[sequence.length];
         if(reward) bonuses.push({message:`sekwencja ${sequence.length} cyfr po kolei`,reward});
       }

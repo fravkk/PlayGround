@@ -271,12 +271,17 @@
     .potion-shop {
       position:fixed; right:clamp(16px,3vw,38px); top:clamp(230px,30vh,254px);
       z-index:25; width:min(280px,calc(100vw - 32px));
+      max-height:calc(100vh - clamp(230px,30vh,254px) - 16px); box-sizing:border-box;
+      overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#d9b84b #252529;
       border:3px solid #68686d; border-radius:10px;
       background:linear-gradient(145deg,#29292d,#151518);
       box-shadow:0 16px 35px #000,inset 0 0 18px rgba(255,255,255,.04);
       padding:14px; opacity:0; transform:translateY(-8px); pointer-events:none;
       transition:opacity .18s,transform .18s; font-family:Arial,sans-serif;
     }
+    .potion-shop::-webkit-scrollbar { width:8px; }
+    .potion-shop::-webkit-scrollbar-track { background:#252529; border-radius:8px; }
+    .potion-shop::-webkit-scrollbar-thumb { background:#d9b84b; border-radius:8px; }
     .potion-shop.open { opacity:1; transform:translateY(0); pointer-events:auto; }
     .potion-shop h2 { margin:0 0 12px; color:#f0ede3; font-size:16px; letter-spacing:.12em; }
     .potion-item { border:2px solid #55555b; border-radius:8px; background:#1d1d20; padding:10px; }
@@ -422,7 +427,7 @@
       .achievement-panel { top:108px; }
       .shop { top:108px; }
       .potion-toggle { top:108px; right:clamp(16px,3vw,38px); }
-      .potion-shop { top:162px; }
+      .potion-shop { top:162px; max-height:calc(100vh - 178px); }
     }
   </style>
 </head>
@@ -457,6 +462,7 @@
     <button class="potion-toggle" id="potion-toggle" aria-label="Otwórz sklep z potkami" aria-expanded="false" title="Sklep z potkami">🧪</button>
     <aside class="potion-shop" id="potion-shop" aria-label="Sklep z potkami">
       <h2>POTION SHOP</h2>
+      <label class="potion-slider" for="potion-volume"><span>Głośność potek</span><span id="potion-volume-value">70%</span><input type="range" id="potion-volume" min="0" max="100" value="70"></label>
       <div class="potion-item">
         <div class="potion-name">ROLL SPEED</div>
         <div class="potion-description">Krótki roll: -1,0 sekundy przez 5 minut.</div>
@@ -467,7 +473,6 @@
         <div class="potion-description">Podwaja wszystkie wygrane monety przez 5 minut.</div>
         <button class="potion-buy" id="buy-double-coins">KUP — 1000 MONET</button>
       </div>
-      <label class="potion-slider" for="potion-volume"><span>Głośność potek</span><span id="potion-volume-value">70%</span><input type="range" id="potion-volume" min="0" max="100" value="70"></label>
     </aside>
     <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
       <h2>UPGRADE SHOP</h2>

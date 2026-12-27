@@ -1756,8 +1756,10 @@
       leverClick();
       lever.classList.add('running','pulled');
       const intervals=[];
+      const speedScale=rollDuration<1200?Math.max(.55,rollDuration/1700):1;
       slots.forEach((el,i)=>{
-        const speed=58+i*9;
+        reelTick(300+i*65);
+        const speed=Math.max(32,Math.round((58+i*9)*speedScale));
         intervals[i]=setInterval(()=>{
           el.textContent=randomDisplayNumber();
           reelTick(300+i*65);

@@ -134,20 +134,28 @@
     }
     .achievement-panel.open { opacity:1; transform:translateY(0); pointer-events:auto; }
     .achievement-panel h2 { margin:0 0 12px; color:#f0ede3; font-size:16px; letter-spacing:.12em; }
-    .achievement {
+    .achievement-upgrade {
       border:2px solid #55555b; border-radius:8px; background:#1d1d20; padding:10px;
-      margin-bottom:8px;
     }
-    .achievement:last-child { margin-bottom:0; }
     .achievement-name { color:#ffe17c; font-weight:900; font-size:13px; }
-    .achievement-progress { color:#aaa; font-size:12px; margin-top:5px; }
+    .achievement-progress { color:#aaa; font-size:12px; margin-top:7px; }
+    .achievement-track {
+      height:8px; margin-top:8px; overflow:hidden;
+      border-radius:8px; background:#0f0f11; border:1px solid #45454a;
+    }
+    .achievement-track-fill {
+      height:100%; width:0;
+      border-radius:8px;
+      background:linear-gradient(90deg,#9a721a,#ffd96b);
+      transition:width .25s;
+    }
     .claim-btn {
       width:100%; height:34px; margin-top:8px; border:0; border-radius:5px;
       background:#d9b84b; color:#2b2208; font-weight:900; cursor:pointer;
     }
     .claim-btn:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
-    .achievement.claimed { border-color:#9c7d27; }
-    .achievement.claimed .achievement-name { color:#a7d5a2; }
+    .achievement-upgrade.claimed { border-color:#9c7d27; }
+    .achievement-upgrade.claimed .achievement-name { color:#a7d5a2; }
     .shop-toggle {
       position:fixed; right:clamp(16px,3vw,38px); top:clamp(68px,9vh,88px);
       z-index:30; width:46px; height:46px; padding:0;
@@ -385,21 +393,38 @@
 
     function updateAchievements() {
       achievementList.innerHTML='';
-      ACHIEVEMENTS.forEach(item=>{
-        const key=String(item.threshold);
-        const claimed=claimedAchievements[key]===true;
-        const reached=totalRolls>=item.threshold;
-        const card=document.createElement('div');
-        card.className=`achievement${claimed?' claimed':''}`;
-        card.innerHTML=`
-          <div class="achievement-name">${item.threshold} losowań — ${item.reward} monet</div>
-          <div class="achievement-progress">${Math.min(totalRolls,item.threshold)} / ${item.threshold}${claimed?' — ODEBRANO':''}</div>
-          <button class="claim-btn" ${(!reached||claimed)?'disabled':''}>${claimed?'ODEBRANO':reached?'ODBIERZ':'ZAMKNIĘTE'}</button>
+      const nextAchievement=ACHIEVEMENTS.find(item=>claimedAchievements[String(item.threshold)]!==true);
+
+      if(!nextAchievement) {
+        const complete=document.createElement('div');
+        complete.className='achievement-upgrade claimed';
+        complete.innerHTML=`
+          <div class="achievement-name">WSZYSTKIE OSIĄGNIĘCIA</div>
+          <div class="achievement-progress">3000 / 3000 — ODEBRANO</div>
+          <div class="achievement-track"><div class="achievement-track-fill" style="width:100%"></div></div>
+          <button class="claim-btn" disabled>WSZYSTKO ODEBRANO</button>
         `;
-        const button=card.querySelector('.claim-btn');
-        button.addEventListener('click',()=>claimAchievement(item));
-        achievementList.appendChild(card);
-      });
+        achievementList.appendChild(complete);
+        return;
+      }
+
+      const previousIndex=ACHIEVEMENTS.findIndex(item=>item.threshold===nextAchievement.threshold)-1;
+      const previousThreshold=previousIndex>=0 ? ACHIEVEMENTS[previousIndex].threshold : 0;
+      const progressInStage=totalRolls-previousThreshold;
+      const stageSize=nextAchievement.threshold-previousThreshold;
+      const progressPercent=Math.max(0,Math.min(100,progressInStage/stageSize*100));
+      const reached=totalRolls>=nextAchievement.threshold;
+
+      const card=document.createElement('div');
+      card.className='achievement-upgrade';
+      card.innerHTML=`
+        <div class="achievement-name">ROLL ACHIEVEMENT</div>
+        <div class="achievement-progress">${Math.min(totalRolls,nextAchievement.threshold)} / ${nextAchievement.threshold} losowań — nagroda: ${nextAchievement.reward} monet</div>
+        <div class="achievement-track"><div class="achievement-track-fill" style="width:${progressPercent}%"></div></div>
+        <button class="claim-btn" ${reached?'':'disabled'}>${reached?'ODBIERZ':'ZAMKNIĘTE'}</button>
+      `;
+      card.querySelector('.claim-btn').addEventListener('click',()=>claimAchievement(nextAchievement));
+      achievementList.appendChild(card);
     }
 
     function claimAchievement(item) {

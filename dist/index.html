@@ -112,6 +112,42 @@
       background:radial-gradient(circle at 35% 28%,#fff0a1 0 10%,#eebd42 38%,#ad7918 70%,#60400a 100%);
       border:3px solid #ffd96b; box-shadow:0 4px 10px #000,inset 0 0 5px rgba(255,255,255,.5);
     }
+    .achievement-toggle {
+      position:fixed; left:clamp(16px,3vw,38px); top:clamp(68px,9vh,88px);
+      z-index:30; width:46px; height:46px; padding:0;
+      display:grid; place-items:center;
+      border:2px solid #77776c; border-radius:50%;
+      background:linear-gradient(#4a4a4e,#26262a); color:#f5d36a;
+      font:900 22px Arial,sans-serif; cursor:pointer;
+      box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .achievement-toggle:hover { filter:brightness(1.18); transform:scale(1.05); }
+    .achievement-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
+    .achievement-panel {
+      position:fixed; left:clamp(16px,3vw,38px); top:clamp(122px,16vh,146px);
+      z-index:25; width:min(280px,calc(100vw - 32px)); max-height:calc(100vh - 160px); overflow:auto;
+      border:3px solid #68686d; border-radius:10px;
+      background:linear-gradient(145deg,#29292d,#151518);
+      box-shadow:0 16px 35px #000,inset 0 0 18px rgba(255,255,255,.04);
+      padding:14px; opacity:0; transform:translateY(-8px); pointer-events:none;
+      transition:opacity .18s,transform .18s; font-family:Arial,sans-serif;
+    }
+    .achievement-panel.open { opacity:1; transform:translateY(0); pointer-events:auto; }
+    .achievement-panel h2 { margin:0 0 12px; color:#f0ede3; font-size:16px; letter-spacing:.12em; }
+    .achievement {
+      border:2px solid #55555b; border-radius:8px; background:#1d1d20; padding:10px;
+      margin-bottom:8px;
+    }
+    .achievement:last-child { margin-bottom:0; }
+    .achievement-name { color:#ffe17c; font-weight:900; font-size:13px; }
+    .achievement-progress { color:#aaa; font-size:12px; margin-top:5px; }
+    .claim-btn {
+      width:100%; height:34px; margin-top:8px; border:0; border-radius:5px;
+      background:#d9b84b; color:#2b2208; font-weight:900; cursor:pointer;
+    }
+    .claim-btn:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
+    .achievement.claimed { border-color:#9c7d27; }
+    .achievement.claimed .achievement-name { color:#a7d5a2; }
     .shop-toggle {
       position:fixed; right:clamp(16px,3vw,38px); top:clamp(68px,9vh,88px);
       z-index:30; width:46px; height:46px; padding:0;
@@ -187,7 +223,8 @@
     }
     @media (max-height:500px) {
       .machine { top:60%; height:min(46vh,300px); }
-      .shop-toggle { top:54px; }
+      .achievement-toggle,.shop-toggle { top:54px; }
+      .achievement-panel { top:108px; }
       .shop { top:108px; }
     }
   </style>
@@ -197,6 +234,11 @@
     <h1 class="title">RNG MACHINE</h1>
     <div class="title-roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
     <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
+    <button class="achievement-toggle" id="achievement-toggle" aria-label="Otwórz osiągnięcia" aria-expanded="false" title="Osiągnięcia">🏆</button>
+    <aside class="achievement-panel" id="achievement-panel" aria-label="Osiągnięcia">
+      <h2>OSIĄGNIĘCIA</h2>
+      <div id="achievement-list"></div>
+    </aside>
     <button class="shop-toggle" id="shop-toggle" aria-label="Otwórz sklep ulepszeń" aria-expanded="false" title="Sklep ulepszeń">🛒</button>
     <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
       <h2>UPGRADE SHOP</h2>
@@ -276,6 +318,15 @@
     let luckyCharmUpgrades=Number.isInteger(progress.luckyCharmUpgrades)
       ? Math.max(0,Math.min(LUCKY_CHARM_MAX_PURCHASES,progress.luckyCharmUpgrades))
       : 0;
+    const ACHIEVEMENTS=[
+      {threshold:100,reward:50},
+      {threshold:500,reward:100},
+      {threshold:1000,reward:500},
+      {threshold:3000,reward:1000}
+    ];
+    let claimedAchievements=progress.claimedAchievements && typeof progress.claimedAchievements==='object'
+      ? {...progress.claimedAchievements}
+      : {};
     const doubleDigitChance=()=>Math.min(LUCKY_CHARM_MAX_CHANCE,LUCKY_CHARM_BASE_CHANCE+luckyCharmUpgrades*LUCKY_CHARM_INCREASE);
     const luckyCharmCost=()=>LUCKY_CHARM_BASE_COST*Math.pow(2,luckyCharmUpgrades);
     let rollDuration=1700-fasterRollLevel*100;
@@ -328,6 +379,48 @@
     const luckyCharmButton=document.getElementById('buy-lucky-charm');
     const luckyCharmChance=document.getElementById('lucky-charm-chance');
     const shopMessage=document.getElementById('shop-message');
+    const achievementPanel=document.getElementById('achievement-panel');
+    const achievementToggle=document.getElementById('achievement-toggle');
+    const achievementList=document.getElementById('achievement-list');
+
+    function updateAchievements() {
+      achievementList.innerHTML='';
+      ACHIEVEMENTS.forEach(item=>{
+        const key=String(item.threshold);
+        const claimed=claimedAchievements[key]===true;
+        const reached=totalRolls>=item.threshold;
+        const card=document.createElement('div');
+        card.className=`achievement${claimed?' claimed':''}`;
+        card.innerHTML=`
+          <div class="achievement-name">${item.threshold} losowań — ${item.reward} monet</div>
+          <div class="achievement-progress">${Math.min(totalRolls,item.threshold)} / ${item.threshold}${claimed?' — ODEBRANO':''}</div>
+          <button class="claim-btn" ${(!reached||claimed)?'disabled':''}>${claimed?'ODEBRANO':reached?'ODBIERZ':'ZAMKNIĘTE'}</button>
+        `;
+        const button=card.querySelector('.claim-btn');
+        button.addEventListener('click',()=>claimAchievement(item));
+        achievementList.appendChild(card);
+      });
+    }
+
+    function claimAchievement(item) {
+      const key=String(item.threshold);
+      if(totalRolls<item.threshold || claimedAchievements[key]) return;
+      claimedAchievements[key]=true;
+      coins+=item.reward;
+      coinCount.textContent=coins;
+      saveProgress({claimedAchievements,coins});
+      updateAchievements();
+      rewardToast.textContent=`OSIĄGNIĘCIE ODBRANE: +${item.reward} monet`;
+      rewardToast.classList.add('show');
+      clearTimeout(rewardToast.hideTimer);
+      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+    }
+
+    achievementToggle.addEventListener('click',()=>{
+      const open=achievementPanel.classList.toggle('open');
+      achievementToggle.setAttribute('aria-expanded',String(open));
+      updateAchievements();
+    });
 
     function updateShop() {
       if(fasterRollLevel>=FASTER_ROLL_COSTS.length) {
@@ -394,6 +487,7 @@
     });
 
     updateShop();
+    updateAchievements();
 
     function saveProgress(extra={}) {
       try {
@@ -567,7 +661,8 @@
       running=true;
       totalRolls++;
       rollCount.textContent=totalRolls;
-      saveProgress();
+      saveProgress({totalRolls,claimedAchievements});
+      updateAchievements();
       nextRollAt=now+5000;
       leverClick();
       lever.classList.add('running','pulled');

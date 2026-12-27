@@ -330,6 +330,22 @@
     .black-market-status { min-height:30px; margin:10px 0 8px; color:#d9b84b; font-size:12px; font-weight:bold; line-height:1.35; text-align:center; }
     .black-market-table-card button { position:relative; z-index:4; height:46px; border:0; border-radius:6px; background:#77c96d; color:#10230f; font-weight:900; letter-spacing:.08em; cursor:pointer; }
     .black-market-table-card button:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
+    .black-market-trade {
+      position:absolute; right:clamp(16px,4vw,48px); top:24%; z-index:4; width:min(280px,24vw);
+      box-sizing:border-box; border:3px solid #6b557d; border-radius:10px;
+      background:linear-gradient(145deg,#2a2030,#15121a); color:#eee;
+      box-shadow:0 16px 35px #000,inset 0 0 18px rgba(180,120,255,.08); padding:16px;
+      font-family:Arial,sans-serif; text-align:center;
+    }
+    .black-market-trade h3 { margin:0 0 10px; color:#cda0ff; font-family:Impact,"Arial Narrow Bold",sans-serif; font-size:26px; letter-spacing:.12em; }
+    .purple-balance { margin:8px 0; color:#e1c6ff; font-size:18px; font-weight:900; }
+    .trade-rate { margin:8px 0 12px; color:#bbb; font-size:12px; line-height:1.4; }
+    .trade-button { width:100%; height:44px; border:0; border-radius:6px; background:linear-gradient(#b86cff,#7136a8); color:#fff; font-weight:900; letter-spacing:.08em; cursor:pointer; box-shadow:0 5px 12px #000; }
+    .trade-button:disabled { background:#4f4f50; color:#aaa; cursor:not-allowed; box-shadow:none; }
+    .trade-status { min-height:30px; margin:10px 0 0; color:#d9b84b; font-size:12px; font-weight:bold; line-height:1.35; }
+    @media(max-width:760px) {
+      .black-market-trade { left:50%; right:auto; top:auto; bottom:16px; width:calc(100vw - 32px); max-width:320px; transform:translateX(-50%); }
+    }
     .potion-shop {
       position:fixed; right:clamp(16px,3vw,38px); top:clamp(230px,30vh,254px);
       z-index:25; width:min(280px,calc(100vw - 32px));
@@ -541,6 +557,13 @@
           <button id="black-market-card-button" type="button">WYBIERZ KARTĘ</button>
         </article>
       </div>
+      <aside class="black-market-trade" aria-label="Wymiana coinów">
+        <h3>TRADE</h3>
+        <div class="purple-balance">💜 <span id="purple-coins-count">0</span> PURPLE COINS</div>
+        <div class="trade-rate">50 zwykłych coinów → 1 fioletowy coin</div>
+        <button class="trade-button" id="purple-trade-button" type="button">WYMIANA</button>
+        <div class="trade-status" id="trade-status"></div>
+      </aside>
     </section>
     <aside class="potion-shop" id="potion-shop" aria-label="Sklep z potkami">
       <h2>POTION SHOP</h2>
@@ -642,6 +665,7 @@
 
     const progress=loadProgress();
     let coins=Number.isFinite(progress.coins) && progress.coins>=0 ? progress.coins : 0;
+    let purpleCoins=Number.isSafeInteger(progress.purpleCoins) && progress.purpleCoins>=0 ? progress.purpleCoins : 0;
     let totalRolls=Number.isSafeInteger(progress.totalRolls) && progress.totalRolls>=0 ? progress.totalRolls : 0;
     let totalRolledNumberSum=Number.isSafeInteger(progress.totalRolledNumberSum) && progress.totalRolledNumberSum>=0 ? progress.totalRolledNumberSum : 0;
     let permanentRollSpeedClaims=Number.isSafeInteger(progress.permanentRollSpeedClaims) && progress.permanentRollSpeedClaims>=0 ? progress.permanentRollSpeedClaims : 0;
@@ -937,6 +961,9 @@
     const blackMarketBack=document.getElementById('black-market-back');
     const blackMarketStatus=document.getElementById('black-market-status');
     const blackMarketCardButton=document.getElementById('black-market-card-button');
+    const purpleCoinsCount=document.getElementById('purple-coins-count');
+    const purpleTradeButton=document.getElementById('purple-trade-button');
+    const tradeStatus=document.getElementById('trade-status');
 
     function updateMusicSettingsUi() {
       musicEnabledCheckbox.checked=musicEnabled;
@@ -1203,6 +1230,7 @@
 
     function enterBlackMarket() {
       shop.classList.remove('open'); potionShop.classList.remove('open'); achievementPanel.classList.remove('open');
+      updateTrade();
       blackMarketRoom.classList.add('open');
       blackMarketRoom.setAttribute('aria-hidden','false');
       blackMarketToggle.setAttribute('aria-expanded','true');
@@ -1380,6 +1408,25 @@
       const minutes=Math.floor(seconds/60);
       return `${minutes}:${String(seconds%60).padStart(2,'0')}`;
     }
+
+    function updateTrade() {
+      purpleCoinsCount.textContent=purpleCoins;
+      const canTrade=coins>=50;
+      purpleTradeButton.disabled=!canTrade;
+      tradeStatus.textContent=canTrade
+        ? `Masz ${coins} zwykłych monet. Możesz wymienić na fioletowy coin.`
+        : `Potrzebujesz jeszcze ${50-coins} zwykłych monet.`;
+    }
+
+    purpleTradeButton.addEventListener('click',()=>{
+      if(coins<50) return;
+      coins-=50;
+      purpleCoins++;
+      coinCount.textContent=coins;
+      saveProgress({coins,purpleCoins});
+      tradeStatus.textContent='Wymiana zakończona: +1 💜 Purple Coin';
+      updateTrade();
+    });
 
     function updateBlackMarket() {
       const now=Date.now();

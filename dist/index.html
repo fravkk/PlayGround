@@ -334,6 +334,47 @@
     }
     .flash { animation:flash .28s ease; }
     @keyframes flash { 50% { filter:brightness(1.55); } }
+    .jackpot-layer {
+      position:fixed; inset:0; z-index:18; pointer-events:none; overflow:hidden;
+      opacity:0; background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.42),rgba(255,215,55,.12) 24%,transparent 58%);
+    }
+    .jackpot-layer.active { opacity:1; animation:jackpot-screen 4.8s ease-in-out forwards; }
+    .jackpot-light {
+      position:absolute; left:50%; top:50%; width:18vmax; height:18vmax; border-radius:50%;
+      border:3px solid rgba(255,255,255,.9);
+      box-shadow:0 0 18px #fff,0 0 38px currentColor,0 0 70px currentColor,0 0 110px currentColor;
+      animation:jackpot-orbit 1.2s linear infinite;
+    }
+    .jackpot-light:nth-child(1) { color:#ff3b68; --jackpot-angle:0deg; }
+    .jackpot-light:nth-child(2) { color:#6c72ff; --jackpot-angle:60deg; }
+    .jackpot-light:nth-child(3) { color:#44dfff; --jackpot-angle:120deg; }
+    .jackpot-light:nth-child(4) { color:#69ef72; --jackpot-angle:180deg; }
+    .jackpot-light:nth-child(5) { color:#ffe45b; --jackpot-angle:240deg; }
+    .jackpot-light:nth-child(6) { color:#ff7a3d; --jackpot-angle:300deg; }
+    @keyframes jackpot-orbit {
+      0% { transform:translate(-50%,-50%) rotate(var(--jackpot-angle)) translateX(44vmax) scale(.65); filter:hue-rotate(0deg) brightness(1.8); }
+      50% { transform:translate(-50%,-50%) rotate(calc(var(--jackpot-angle) + 180deg)) translateX(44vmax) scale(1.35); filter:hue-rotate(180deg) brightness(2.5); }
+      100% { transform:translate(-50%,-50%) rotate(calc(var(--jackpot-angle) + 360deg)) translateX(44vmax) scale(.65); filter:hue-rotate(360deg) brightness(1.8); }
+    }
+    @keyframes jackpot-screen {
+      0% { opacity:0; filter:brightness(1); }
+      8% { opacity:1; filter:brightness(2.4); }
+      20% { opacity:.72; filter:brightness(1.5); }
+      42% { opacity:1; filter:brightness(2.8); }
+      70% { opacity:.82; filter:brightness(1.7); }
+      100% { opacity:0; filter:brightness(1); }
+    }
+    .slot.jackpot-win {
+      border-width:5px; border-color:#fff;
+      box-shadow:0 0 20px #fff,0 0 48px #ff4ed4,0 0 76px #58ddff,0 0 110px #ffe35a,inset 0 0 24px rgba(255,255,255,.9);
+      animation:rainbow-win .55s linear infinite,win-glow .28s ease-in-out infinite alternate;
+      background-size:200% 200%;
+    }
+    .slot.jackpot-win .number { animation:jackpot-number .28s ease-in-out infinite alternate; }
+    @keyframes jackpot-number {
+      from { transform:scale(1); filter:brightness(1.4); }
+      to { transform:scale(1.2); filter:brightness(2.2); }
+    }
     @media (max-width:700px) {
       .machine { width:92vw; height:min(58vh,430px); top:51%; }
       .cabinet { right:18%; }
@@ -354,6 +395,10 @@
 </head>
 <body>
   <div id="clover-layer" aria-live="polite"></div>
+  <div class="jackpot-layer" id="jackpot-layer" aria-hidden="true">
+    <span class="jackpot-light"></span><span class="jackpot-light"></span><span class="jackpot-light"></span>
+    <span class="jackpot-light"></span><span class="jackpot-light"></span><span class="jackpot-light"></span>
+  </div>
   <main class="game">
     <h1 class="title">RNG MACHINE</h1>
     <div class="title-roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
@@ -1052,25 +1097,101 @@
       return best;
     }
 
+    function jackpotFanfare() {
+      const ctx=getAudioContext();
+      const now=ctx.currentTime;
+      const chord=[130.81,196,261.63,392,523.25,659.25,783.99,1046.5];
+
+      chord.forEach((frequency,index)=>{
+        [0,.16].forEach((detuneDelay,voice)=>{
+          const osc=ctx.createOscillator();
+          const overtone=ctx.createOscillator();
+          const gain=ctx.createGain();
+          const overtoneGain=ctx.createGain();
+          const delay=index*.045+detuneDelay;
+          osc.type=voice?'sawtooth':'square';
+          osc.frequency.setValueAtTime(frequency*(voice?1.002:.998),now+delay);
+          overtone.type='triangle';
+          overtone.frequency.setValueAtTime(frequency*2.01,now+delay);
+          gain.gain.setValueAtTime(.0001,now+delay);
+          gain.gain.exponentialRampToValueAtTime(voice?.16:.12,now+delay+.02);
+          gain.gain.exponentialRampToValueAtTime(.0001,now+delay+1.9);
+          overtoneGain.gain.setValueAtTime(.0001,now+delay);
+          overtoneGain.gain.exponentialRampToValueAtTime(.08,now+delay+.03);
+          overtoneGain.gain.exponentialRampToValueAtTime(.0001,now+delay+1.35);
+          osc.connect(gain).connect(getSfxGain());
+          overtone.connect(overtoneGain).connect(getSfxGain());
+          osc.start(now+delay); overtone.start(now+delay);
+          osc.stop(now+delay+1.92); overtone.stop(now+delay+1.37);
+        });
+      });
+
+      [0,.24,.48,.72,1.02,1.32,1.62,2.0].forEach((delay,index)=>{
+        const osc=ctx.createOscillator();
+        const gain=ctx.createGain();
+        const frequency=[523.25,659.25,783.99,1046.5,1318.51,1567.98,2093,2637][index%8];
+        osc.type='sine';
+        osc.frequency.setValueAtTime(frequency,now+delay);
+        gain.gain.setValueAtTime(.0001,now+delay);
+        gain.gain.exponentialRampToValueAtTime(.11,now+delay+.018);
+        gain.gain.exponentialRampToValueAtTime(.0001,now+delay+.48);
+        osc.connect(gain).connect(getSfxGain());
+        osc.start(now+delay); osc.stop(now+delay+.50);
+      });
+
+      [0,.35,.7,1.05].forEach(delay=>{
+        const buffer=ctx.createBuffer(1,ctx.sampleRate*.55,ctx.sampleRate);
+        const data=buffer.getChannelData(0);
+        for(let i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*(1-i/data.length);
+        const blast=ctx.createBufferSource();
+        const filter=ctx.createBiquadFilter();
+        const gain=ctx.createGain();
+        blast.buffer=buffer;
+        filter.type='bandpass'; filter.frequency.value=1500; filter.Q.value=.55;
+        gain.gain.setValueAtTime(.22,now+delay);
+        gain.gain.exponentialRampToValueAtTime(.0001,now+delay+.48);
+        blast.connect(filter).connect(gain).connect(getSfxGain());
+        blast.start(now+delay);
+      });
+    }
+
+    function triggerJackpot(reward) {
+      const jackpotLayer=document.getElementById('jackpot-layer');
+      jackpotLayer.classList.remove('active');
+      void jackpotLayer.offsetWidth;
+      jackpotLayer.classList.add('active');
+      clearTimeout(jackpotLayer.hideTimer);
+      jackpotLayer.hideTimer=setTimeout(()=>jackpotLayer.classList.remove('active'),4800);
+      slots.forEach(slot=>slot.parentElement.classList.add('jackpot-win','rainbow-win'));
+      jackpotFanfare();
+    }
+
     function showReward(message, reward) {
       clearTimeout(rewardTimer);
       coins+=reward;
       coinCount.textContent=coins;
       saveProgress();
 
-      rewardToast.textContent=message;
+      const jackpot=reward>=1000;
+      const displayDuration=jackpot?7200:3600;
+      const jackpotMessage=jackpot?`★ JACKPOT ★ ${message} ★ JACKPOT ★`:message;
+
+      rewardToast.textContent=jackpotMessage;
       rewardToast.classList.add('show');
       clearTimeout(rewardToast.hideTimer);
-      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),displayDuration);
 
-      hint.textContent=message;
+      hint.textContent=jackpotMessage;
       hint.classList.add('reward');
       rewardTimer=setTimeout(()=>{
         hint.textContent=defaultHint;
         hint.classList.remove('reward');
-        slots.forEach(slot=>slot.parentElement.classList.remove('winning','rainbow-win'));
-      },3600);
-      if(reward>100) {
+        slots.forEach(slot=>slot.parentElement.classList.remove('winning','rainbow-win','jackpot-win'));
+        document.getElementById('jackpot-layer').classList.remove('active');
+      },displayDuration);
+      if(jackpot) {
+        triggerJackpot(reward);
+      } else if(reward>100) {
         slots.forEach(slot=>slot.parentElement.classList.add('rainbow-win'));
         rainbowWinFanfare();
       } else {

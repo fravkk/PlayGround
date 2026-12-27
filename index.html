@@ -1286,7 +1286,6 @@
       }
 
       if(total<=20 || total>500) {
-        highlightIndices.clear();
         finalValues.forEach((_,i)=>highlightIndices.add(i));
         bonuses.push({message:'suma liczb <=20 lub >500',reward:100});
       }

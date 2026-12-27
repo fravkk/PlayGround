@@ -125,17 +125,6 @@
     }
     .lever.pulled { transform:translateX(-50%) rotate(32deg); }
     .lever.running { pointer-events:none; }
-    .test-coins-button {
-      position:absolute; left:0; top:calc(100% + 20px);
-      min-width:92px; height:34px; padding:0 12px;
-      border:2px solid #a24dc1; border-radius:7px;
-      background:linear-gradient(#6d3681,#3d1f4a); color:#f5dfff;
-      font:900 11px Arial,sans-serif; letter-spacing:.04em; cursor:pointer;
-      box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
-    }
-    .test-coins-button:hover { filter:brightness(1.18); transform:translateY(-1px); }
-    .test-coins-button:active { transform:translateY(1px); }
-    .test-coins-button:focus-visible { outline:2px solid #e8a1ff; outline-offset:3px; }
     .coins {
       position:absolute; right:clamp(16px,3vw,42px); top:clamp(14px,3vw,34px);
       z-index:10; display:flex; align-items:center; gap:9px;
@@ -293,6 +282,8 @@
     .potion-item { border:2px solid #55555b; border-radius:8px; background:#1d1d20; padding:10px; }
     .potion-name { color:#a9e8ff; font-weight:900; font-size:14px; }
     .potion-description { color:#bbb; font-size:12px; line-height:1.45; margin-top:7px; }
+    .potion-slider { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; margin-top:10px; color:#ccc; font-family:Arial,sans-serif; font-size:12px; font-weight:700; }
+    .potion-slider input[type="range"] { grid-column:1/-1; width:100%; accent-color:#d9b84b; cursor:pointer; }
     .potion-buy { width:100%; height:34px; margin-top:9px; border:0; border-radius:5px; background:#d9b84b; color:#2b2208; font-weight:900; cursor:pointer; }
     .potion-buy:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
     .shop {
@@ -418,7 +409,6 @@
       to { transform:scale(1.2); filter:brightness(2.2); }
     }
     @media (max-width:700px) {
-      .test-coins-button { right:0; left:auto; }
       .machine { width:92vw; height:min(58vh,430px); top:51%; }
       .cabinet { right:18%; }
       .slots { gap:3px; } .slot { border-width:2px; }
@@ -446,7 +436,7 @@
     <h1 class="title">RNG MACHINE</h1>
     <div class="title-roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
     <button class="auto-roll-toggle" id="auto-roll-toggle" type="button" aria-pressed="false">AUTOROLL: OFF</button>
-    <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span><button class="test-coins-button" id="test-add-coins" type="button" title="Dodaj 50000 monet do testów">TEST +50K</button></div>
+    <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
     <button class="music-settings-toggle" id="music-settings-toggle" aria-label="Ustawienia muzyki" aria-expanded="false" title="Ustawienia muzyki">⚙</button>
     <aside class="music-settings-panel" id="music-settings-panel" aria-label="Ustawienia muzyki">
       <h2>USTAWIENIA MUZYKI</h2>
@@ -477,6 +467,7 @@
         <div class="potion-description">Podwaja wszystkie wygrane monety przez 5 minut.</div>
         <button class="potion-buy" id="buy-double-coins">KUP — 1000 MONET</button>
       </div>
+      <label class="potion-slider" for="potion-volume"><span>Głośność potek</span><span id="potion-volume-value">70%</span><input type="range" id="potion-volume" min="0" max="100" value="70"></label>
     </aside>
     <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
       <h2>UPGRADE SHOP</h2>
@@ -548,6 +539,8 @@
     let running=false;
     let nextRollAt=0;
     let rewardTimer=null;
+    let rewardPauseUntil=0;
+    const REWARD_PAUSE_MS=7000;
 
     const SAVE_KEY='rng-machine-progress-v1';
     function loadProgress() {
@@ -628,6 +621,7 @@
     let musicEnabled=progress.musicEnabled!==false;
     let musicVolume=Number.isFinite(progress.musicVolume) ? Math.max(0,Math.min(100,progress.musicVolume)) : 70;
     let sfxVolume=Number.isFinite(progress.sfxVolume) ? Math.max(0,Math.min(100,progress.sfxVolume)) : 80;
+    let potionVolume=Number.isFinite(progress.potionVolume) ? Math.max(0,Math.min(100,progress.potionVolume)) : 70;
     let musicGain=null;
     let sfxGain=null;
     let musicNoiseBuffer=null;
@@ -806,11 +800,6 @@
     }
 
     const coinCount=document.getElementById('coin-count');
-    document.getElementById('test-add-coins').addEventListener('click',()=>{
-      coins+=50000;
-      coinCount.textContent=coins;
-      saveProgress({coins});
-    });
     const rollCount=document.getElementById('roll-count');
     coinCount.textContent=coins;
     rollCount.textContent=totalRolls;
@@ -1190,6 +1179,18 @@
     updatePotionShop();
     setInterval(updatePotionShop,1000);
 
+    const potionVolumeInput=document.getElementById('potion-volume');
+    const potionVolumeValue=document.getElementById('potion-volume-value');
+    if(potionVolumeInput&&potionVolumeValue) {
+      potionVolumeInput.value=String(potionVolume);
+      potionVolumeValue.textContent=`${potionVolume}%`;
+      potionVolumeInput.addEventListener('input',()=>{
+        potionVolume=Math.max(0,Math.min(100,Number(potionVolumeInput.value)||0));
+        potionVolumeValue.textContent=`${potionVolume}%`;
+        saveProgress({potionVolume});
+      });
+    }
+
     const cloverLayer=document.getElementById('clover-layer');
     let activeClover=null;
 
@@ -1447,7 +1448,8 @@
         updateShop();
       }
 
-      const jackpot=reward>=1000;
+      if(awardedReward>=100) rewardPauseUntil=Date.now()+REWARD_PAUSE_MS;
+      const jackpot=awardedReward>=1000;
       const displayDuration=jackpot?7200:3600;
       const jackpotMessage=jackpot?`★ JACKPOT ★ ${message} ★ JACKPOT ★`:message;
 
@@ -1465,13 +1467,14 @@
         document.getElementById('jackpot-layer').classList.remove('active');
       },displayDuration);
       if(jackpot) {
-        triggerJackpot(reward);
-      } else if(reward>100) {
+        triggerJackpot(awardedReward);
+      } else if(awardedReward>=100) {
         slots.forEach(slot=>slot.parentElement.classList.add('rainbow-win'));
         rainbowWinFanfare();
       } else {
         winClunk();
       }
+      return awardedReward;
     }
 
     function awardForMatch(run) {
@@ -1530,13 +1533,13 @@
         bonuses.push({message:'suma liczb <=20 lub >500',reward:100});
       }
 
-      if(bonuses.length===0) return;
+      if(bonuses.length===0) return 0;
 
       highlightIndices.forEach(i=>slots[i].parentElement.classList.add('winning'));
       goldenWinFanfare();
       const totalReward=bonuses.reduce((sum,bonus)=>sum+bonus.reward,0);
       const details=bonuses.map(bonus=>`${bonus.message}: +${bonus.reward}`).join(' | ');
-      showReward(`${details} | ŁĄCZNIE: +${totalReward} monet`,totalReward);
+      return showReward(`${details} | ŁĄCZNIE: +${totalReward} monet`,totalReward);
     }
 
     function randomDisplayNumber() {
@@ -1547,17 +1550,10 @@
 
     function jackpotChanceEffect() {
       const machine=document.querySelector('.machine');
-      const jackpotLayer=document.querySelector('.jackpot-layer');
       machine.classList.remove('chance-jackpot');
       void machine.offsetWidth;
       machine.classList.add('chance-jackpot');
-      jackpotLayer.classList.remove('active');
-      void jackpotLayer.offsetWidth;
-      jackpotLayer.classList.add('active');
-      setTimeout(()=>{
-        machine.classList.remove('chance-jackpot');
-        jackpotLayer.classList.remove('active');
-      },1600);
+      setTimeout(()=>machine.classList.remove('chance-jackpot'),1600);
 
       const ctx=getAudioContext();
       const now=ctx.currentTime;
@@ -1717,6 +1713,10 @@
     function roll() {
       const now=Date.now();
       if(running) return;
+      if(rewardPauseUntil>now) {
+        hint.textContent=`BIG WIN — WAIT ${Math.ceil((rewardPauseUntil-now)/1000)}s`;
+        return;
+      }
       if(now<nextRollAt) {
         hint.textContent=`WAIT ${Math.ceil((nextRollAt-now)/1000)}s`;
         return;
@@ -1746,8 +1746,8 @@
         });
         const finalValues=slots.map(el=>Number(el.textContent));
         const jackpotChance=jackpotChanceUnlocked ? JACKPOT_CHANCE_STEP/100 : 0;
+        let chanceConverted=false;
         if(jackpotChance>0 && finalValues.length===6) {
-          let chanceConverted=false;
           const digitGroups=finalValues.map(value=>String(value).split('').map(Number));
           const targetDigit=Number(String(finalValues[0])[0]);
 
@@ -1765,7 +1765,6 @@
             finalValues[i]=converted;
             slots[i].textContent=converted;
           });
-          if(chanceConverted) jackpotChanceEffect();
         }
         if(finalValues.length===6) {
           const rolledSum=finalValues.reduce((sum,value)=>sum+value,0);
@@ -1780,15 +1779,19 @@
             updateAchievements();
           }
         }
-        awardForMatch(findMatchingRun(finalValues));
+        const awardedReward=awardForMatch(findMatchingRun(finalValues));
+        if(chanceConverted && awardedReward>=100 && awardedReward<1000) jackpotChanceEffect();
         lever.classList.remove('pulled');
         setTimeout(()=>lever.classList.remove('running'),220);
         running=false;
       },rollDuration);
 
       const cooldown=setInterval(()=>{
-        const remaining=nextRollAt-Date.now();
-        if(remaining<=0) {
+        const now=Date.now();
+        const remaining=nextRollAt-now;
+        if(rewardPauseUntil>now) {
+          hint.textContent=`BIG WIN — WAIT ${Math.ceil((rewardPauseUntil-now)/1000)}s`;
+        } else if(remaining<=0) {
           clearInterval(cooldown);
           hint.textContent=defaultHint;
         } else {
@@ -1812,6 +1815,9 @@
 
     setInterval(()=>{
       if(autoRollEnabled) roll();
+      if(rewardPauseUntil>Date.now() && !running) {
+        hint.textContent=`BIG WIN — WAIT ${Math.ceil((rewardPauseUntil-Date.now())/1000)}s`;
+      }
     },250);
 
     lever.addEventListener('click',roll);

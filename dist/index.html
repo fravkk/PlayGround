@@ -354,20 +354,34 @@
 
     function findSequenceRun(values) {
       let best=null;
+
       for(let start=0;start<values.length;start++) {
-        let length=1;
-        let previous=Number(digitOf(values[start]));
-        for(let end=start+1;end<values.length;end++) {
-          const current=Number(digitOf(values[end]));
-          const next=(previous+1)%10;
-          if(current!==next) break;
-          length++;
-          previous=current;
-        }
-        if(length>=3 && (!best || length>best.length)) {
-          best={length,start,digit:digitOf(values[start])};
+        for(const direction of [1,-1]) {
+          let length=1;
+          let previous=Number(values[start]);
+
+          for(let end=start+1;end<values.length;end++) {
+            const current=Number(values[end]);
+
+            const fullNumbersSequential=
+              previous>=10 && current>=10 && current===previous+direction;
+
+            const oneDigitSequential=
+              previous<=9 && current<=9 &&
+              current===((previous+direction+10)%10);
+
+            if(!fullNumbersSequential && !oneDigitSequential) break;
+
+            length++;
+            previous=current;
+          }
+
+          if(length>=3 && (!best || length>best.length)) {
+            best={length,start,direction};
+          }
         }
       }
+
       return best;
     }
 
@@ -408,7 +422,10 @@
       const sequence=findSequenceRun(finalValues.map(value=>Number(value)));
       if(sequence) {
         for(let i=sequence.start;i<sequence.start+sequence.length;i++) highlightIndices.add(i);
-        const sequenceRewards={3:100,4:300,5:1000,6:3000,7:300,8:1000,9:3000,10:5000};
+        const hasDoubleDigit=finalValues.slice(sequence.start,sequence.start+sequence.length).some(value=>Number(value)>=10);
+        const sequenceRewards=hasDoubleDigit
+          ? {3:50,4:100,5:400,6:1000}
+          : {3:3,4:10,5:70,6:180,7:450,8:1500,9:3000,10:10000};
         const reward=sequenceRewards[sequence.length];
         if(reward) bonuses.push({message:`sekwencja ${sequence.length} cyfr po kolei`,reward});
       }

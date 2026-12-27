@@ -125,6 +125,17 @@
     }
     .lever.pulled { transform:translateX(-50%) rotate(32deg); }
     .lever.running { pointer-events:none; }
+    .test-coins-button {
+      position:absolute; left:0; top:calc(100% + 20px);
+      min-width:92px; height:34px; padding:0 12px;
+      border:2px solid #a24dc1; border-radius:7px;
+      background:linear-gradient(#6d3681,#3d1f4a); color:#f5dfff;
+      font:900 11px Arial,sans-serif; letter-spacing:.04em; cursor:pointer;
+      box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .test-coins-button:hover { filter:brightness(1.18); transform:translateY(-1px); }
+    .test-coins-button:active { transform:translateY(1px); }
+    .test-coins-button:focus-visible { outline:2px solid #e8a1ff; outline-offset:3px; }
     .coins {
       position:absolute; right:clamp(16px,3vw,42px); top:clamp(14px,3vw,34px);
       z-index:10; display:flex; align-items:center; gap:9px;
@@ -407,6 +418,7 @@
       to { transform:scale(1.2); filter:brightness(2.2); }
     }
     @media (max-width:700px) {
+      .test-coins-button { right:0; left:auto; }
       .machine { width:92vw; height:min(58vh,430px); top:51%; }
       .cabinet { right:18%; }
       .slots { gap:3px; } .slot { border-width:2px; }
@@ -434,7 +446,7 @@
     <h1 class="title">RNG MACHINE</h1>
     <div class="title-roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
     <button class="auto-roll-toggle" id="auto-roll-toggle" type="button" aria-pressed="false">AUTOROLL: OFF</button>
-    <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
+    <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span><button class="test-coins-button" id="test-add-coins" type="button" title="Dodaj 50000 monet do testów">TEST +50K</button></div>
     <button class="music-settings-toggle" id="music-settings-toggle" aria-label="Ustawienia muzyki" aria-expanded="false" title="Ustawienia muzyki">⚙</button>
     <aside class="music-settings-panel" id="music-settings-panel" aria-label="Ustawienia muzyki">
       <h2>USTAWIENIA MUZYKI</h2>
@@ -794,6 +806,11 @@
     }
 
     const coinCount=document.getElementById('coin-count');
+    document.getElementById('test-add-coins').addEventListener('click',()=>{
+      coins+=50000;
+      coinCount.textContent=coins;
+      saveProgress({coins});
+    });
     const rollCount=document.getElementById('roll-count');
     coinCount.textContent=coins;
     rollCount.textContent=totalRolls;

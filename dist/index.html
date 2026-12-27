@@ -194,7 +194,7 @@
     <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
       <h2>UPGRADE SHOP</h2>
       <div class="upgrade">
-        <div class="upgrade-name">TURBO ROLL</div>
+        <div class="upgrade-name">FASTER ROLL</div>
         <div class="upgrade-actions">
           <button class="buy-btn" id="buy-turbo">KUP — 5 MONET</button>
           <button class="info-btn" id="info-turbo">INFO</button>
@@ -319,7 +319,7 @@
       turboOwned=true;
       rollDuration=1600;
       coinCount.textContent=coins;
-      shopMessage.textContent='Turbo Roll kupiony! Losowanie jest szybsze o 0,1 sekundy.';
+      shopMessage.textContent='Faster Roll kupiony! Losowanie jest szybsze o 0,1 sekundy.';
       saveProgress({turboOwned:true});
       updateShop();
     });
@@ -349,6 +349,25 @@
         const length=end-index;
         if(length>=3 && (!best || length>best.length)) best={digit,length,start:index};
       });
+      return best;
+    }
+
+    function findSequenceRun(values) {
+      let best=null;
+      for(let start=0;start<values.length;start++) {
+        let length=1;
+        let previous=Number(digitOf(values[start]));
+        for(let end=start+1;end<values.length;end++) {
+          const current=Number(digitOf(values[end]));
+          const next=(previous+1)%10;
+          if(current!==next) break;
+          length++;
+          previous=current;
+        }
+        if(length>=3 && (!best || length>best.length)) {
+          best={length,start,digit:digitOf(values[start])};
+        }
+      }
       return best;
     }
 
@@ -384,6 +403,19 @@
         }
         showReward('+5 monet — wszystkie 6 liczb jest jednocyfrowych!',5);
         return;
+      }
+
+      const sequence=findSequenceRun(finalValues.map(value=>Number(value)));
+      if(sequence) {
+        for(let i=sequence.start;i<sequence.start+sequence.length;i++) {
+          slots[i].parentElement.classList.add('winning');
+        }
+        const sequenceRewards={3:100,4:300,5:1000,6:3000,7:300,8:1000,9:3000,10:5000};
+        const reward=sequenceRewards[sequence.length];
+        if(reward) {
+          showReward(`+${reward} monet — sekwencja ${sequence.length} cyfr po kolei!`,reward);
+          return;
+        }
       }
 
       if(!run) return;

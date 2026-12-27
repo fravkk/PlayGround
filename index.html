@@ -100,6 +100,12 @@
       color:#f5d36a; font-family:Arial,sans-serif; font-size:clamp(16px,2vw,24px); font-weight:900;
       letter-spacing:.04em; text-shadow:0 2px 6px #000;
     }
+    .roll-counter {
+      position:absolute; right:clamp(16px,3vw,42px); top:clamp(54px,7vw,70px);
+      z-index:10; color:#aaaab0; font-family:Arial,sans-serif;
+      font-size:clamp(11px,1.3vw,14px); font-weight:800; letter-spacing:.06em;
+      text-shadow:0 2px 6px #000;
+    }
     .coin-icon {
       width:clamp(28px,3.5vw,42px); aspect-ratio:1; border-radius:50%;
       display:grid; place-items:center; font-size:.72em; color:#5a3d09;
@@ -190,6 +196,7 @@
   <main class="game">
     <h1 class="title">RNG MACHINE</h1>
     <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
+    <div class="roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
     <button class="shop-toggle" id="shop-toggle" aria-label="Otwórz sklep ulepszeń" aria-expanded="false" title="Sklep ulepszeń">🛒</button>
     <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
       <h2>UPGRADE SHOP</h2>
@@ -256,6 +263,7 @@
 
     const progress=loadProgress();
     let coins=Number.isFinite(progress.coins) && progress.coins>=0 ? progress.coins : 0;
+    let totalRolls=Number.isSafeInteger(progress.totalRolls) && progress.totalRolls>=0 ? progress.totalRolls : 0;
     const FASTER_ROLL_COSTS=[5,100,300,600,1000];
     let fasterRollLevel=Number.isInteger(progress.fasterRollLevel)
       ? Math.max(0,Math.min(FASTER_ROLL_COSTS.length,progress.fasterRollLevel))
@@ -309,7 +317,9 @@
     }
 
     const coinCount=document.getElementById('coin-count');
+    const rollCount=document.getElementById('roll-count');
     coinCount.textContent=coins;
+    rollCount.textContent=totalRolls;
     const rewardToast=document.getElementById('reward-toast');
     const shop=document.getElementById('shop');
     const shopToggle=document.getElementById('shop-toggle');
@@ -555,6 +565,9 @@
         return;
       }
       running=true;
+      totalRolls++;
+      rollCount.textContent=totalRolls;
+      saveProgress();
       nextRollAt=now+5000;
       leverClick();
       lever.classList.add('running','pulled');

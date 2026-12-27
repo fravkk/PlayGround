@@ -122,6 +122,17 @@
       box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
     }
     .achievement-toggle:hover { filter:brightness(1.18); transform:scale(1.05); }
+    .achievement-toggle.ready {
+      color:#ffe17c;
+      border-color:#ffe17a;
+      background:linear-gradient(#76601e,#3a2d10);
+      box-shadow:0 0 12px #ffd54f,0 0 24px rgba(255,205,65,.75),0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.25);
+      animation:achievement-ready 1s ease-in-out infinite alternate;
+    }
+    @keyframes achievement-ready {
+      from { filter:brightness(1); }
+      to { filter:brightness(1.35); box-shadow:0 0 16px #ffe17c,0 0 32px rgba(255,205,65,.9),0 5px 10px #000; }
+    }
     .achievement-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
     .achievement-panel {
       position:fixed; left:clamp(16px,3vw,38px); top:clamp(122px,16vh,146px);
@@ -394,6 +405,8 @@
     function updateAchievements() {
       achievementList.innerHTML='';
       const nextAchievement=ACHIEVEMENTS.find(item=>claimedAchievements[String(item.threshold)]!==true);
+
+      achievementToggle.classList.toggle('ready',!!nextAchievement&&totalRolls>=nextAchievement.threshold);
 
       if(!nextAchievement) {
         const complete=document.createElement('div');

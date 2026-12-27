@@ -1247,12 +1247,12 @@
         bonuses.push({message:'6 liczb jednocyfrowych',reward:5});
       }
 
-      const firstDigit=String(finalValues[0]).slice(-1);
-      const lastDigit=String(finalValues[finalValues.length-1]).slice(-1);
-      if(firstDigit===lastDigit) {
+      const firstValue=String(finalValues[0]);
+      const lastValue=String(finalValues[finalValues.length-1]);
+      if(firstValue===lastValue) {
         highlightIndices.add(0);
         highlightIndices.add(finalValues.length-1);
-        bonuses.push({message:`pierwsza i ostatnia cyfra ${firstDigit}`,reward:5});
+        bonuses.push({message:`pierwszy i ostatni kwadrat: ${firstValue}`,reward:5});
       }
 
       for(const specialNumber of [67,69]) {

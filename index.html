@@ -1247,6 +1247,18 @@
         bonuses.push({message:'6 liczb jednocyfrowych',reward:5});
       }
 
+      for(const specialNumber of [67,69]) {
+        const count=finalValues.filter(value=>Number(value)===specialNumber).length;
+        if(count===0) continue;
+        const rewards={1:5,2:50,3:100,4:300,5:900,6:2000};
+        const reward=rewards[count];
+        if(!reward) continue;
+        finalValues.forEach((value,index)=>{
+          if(Number(value)===specialNumber) highlightIndices.add(index);
+        });
+        bonuses.push({message:`${count} ${count===1?'raz':'razy'} liczba ${specialNumber}`,reward});
+      }
+
       const sequence=findSequenceRun(finalValues.map(value=>Number(value)));
       if(sequence) {
         for(let i=sequence.start;i<sequence.start+sequence.length;i++) highlightIndices.add(i);

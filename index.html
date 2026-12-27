@@ -40,6 +40,21 @@
       position:absolute; left:50%; top:53%; transform:translate(-50%,-50%);
       width:min(74vw,760px); height:min(67vh,560px);
     }
+    .machine.chance-jackpot {
+      animation:machine-jackpot-shake .09s linear infinite alternate;
+      filter:brightness(1.55) saturate(1.35);
+      box-shadow:0 0 28px #fff,0 0 70px #ff4ed4,0 0 105px #58ddff;
+    }
+    .machine.chance-jackpot .cabinet {
+      border-color:#fff;
+      background:linear-gradient(135deg,#ff4e9b,#7a63ff,#42d9ff,#79ee78,#ffe35a,#ff795e,#ff4e9b);
+      background-size:300% 300%;
+      animation:rainbow-win .55s linear infinite;
+    }
+    @keyframes machine-jackpot-shake {
+      from { transform:translate(-50.8%,-50%) rotate(-.55deg); }
+      to { transform:translate(-49.2%,-50%) rotate(.55deg); }
+    }
     .cabinet {
       position:absolute; inset:0 17% 0 0;
       background:linear-gradient(135deg,#3d3d42 0%,#242428 58%,#151518 100%);
@@ -272,6 +287,8 @@
     .shop {
       position:fixed; right:clamp(16px,3vw,38px); top:clamp(122px,16vh,146px);
       z-index:25; width:min(280px,calc(100vw - 32px));
+      max-height:min(62vh,520px); overflow-y:auto; overscroll-behavior:contain;
+      scrollbar-width:thin; scrollbar-color:#d9b84b #252529;
       border:3px solid #68686d; border-radius:10px;
       background:linear-gradient(145deg,#29292d,#151518);
       box-shadow:0 16px 35px #000,inset 0 0 18px rgba(255,255,255,.04);
@@ -279,6 +296,10 @@
       transition:opacity .18s,transform .18s;
       font-family:Arial,sans-serif;
     }
+    .shop::-webkit-scrollbar { width:8px; }
+    .shop::-webkit-scrollbar-track { background:#252529; border-radius:8px; }
+    .shop::-webkit-scrollbar-thumb { background:#d9b84b; border-radius:8px; }
+    .shop > .upgrade + .upgrade { margin-top:8px; }
     .shop.open { opacity:1; transform:translateY(0); pointer-events:auto; }
     .shop h2 { margin:0 0 12px; color:#f0ede3; font-size:16px; letter-spacing:.12em; }
     .upgrade {
@@ -1503,6 +1524,37 @@
         : Math.floor(Math.random()*10);
     }
 
+    function jackpotChanceEffect() {
+      const machine=document.querySelector('.machine');
+      const jackpotLayer=document.querySelector('.jackpot-layer');
+      machine.classList.remove('chance-jackpot');
+      void machine.offsetWidth;
+      machine.classList.add('chance-jackpot');
+      jackpotLayer.classList.remove('active');
+      void jackpotLayer.offsetWidth;
+      jackpotLayer.classList.add('active');
+      setTimeout(()=>{
+        machine.classList.remove('chance-jackpot');
+        jackpotLayer.classList.remove('active');
+      },1600);
+
+      const ctx=getAudioContext();
+      const now=ctx.currentTime;
+      [220,277.18,329.63,440,659.25].forEach((frequency,index)=>{
+        const start=now+index*.055;
+        const osc=ctx.createOscillator();
+        const gain=ctx.createGain();
+        osc.type=index<3?'square':'sine';
+        osc.frequency.setValueAtTime(frequency,start);
+        gain.gain.setValueAtTime(.0001,start);
+        gain.gain.exponentialRampToValueAtTime(index===4?.12:.09,start+.012);
+        gain.gain.exponentialRampToValueAtTime(.0001,start+.22);
+        osc.connect(gain).connect(getSfxGain());
+        osc.start(start);
+        osc.stop(start+.24);
+      });
+    }
+
     function goldenWinFanfare() {
       const ctx=getAudioContext();
       const now=ctx.currentTime;
@@ -1674,10 +1726,15 @@
         const finalValues=slots.map(el=>Number(el.textContent));
         const jackpotChance=Math.min(100,jackpotChanceLevel*JACKPOT_CHANCE_STEP)/100;
         if(jackpotChance>0 && finalValues.length===6) {
+          let chanceConverted=false;
           for(let i=1;i<finalValues.length;i++) {
-            if(Math.random()<jackpotChance) finalValues[i]=finalValues[0];
+            if(finalValues[i]!==finalValues[0] && Math.random()<jackpotChance) {
+              finalValues[i]=finalValues[0];
+              chanceConverted=true;
+            }
           }
           slots.forEach((slot,i)=>slot.textContent=finalValues[i]);
+          if(chanceConverted) jackpotChanceEffect();
         }
         if(finalValues.length===6) {
           const rolledSum=finalValues.reduce((sum,value)=>sum+value,0);

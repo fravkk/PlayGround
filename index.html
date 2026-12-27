@@ -396,36 +396,42 @@
       slots.forEach(slot=>slot.parentElement.classList.remove('winning'));
 
       const finalValues=slots.map(el=>el.textContent);
-      const allSingleDigit=finalValues.every(value=>/^\d$/.test(value));
-      if(allSingleDigit) {
-        for(let i=0;i<slots.length;i++) {
-          slots[i].parentElement.classList.add('winning');
-        }
-        showReward('+5 monet — wszystkie 6 liczb jest jednocyfrowych!',5);
-        return;
+      const bonuses=[];
+      const highlightIndices=new Set();
+      const total=finalValues.reduce((sum,value)=>sum+Number(value),0);
+
+      if(finalValues.every(value=>/^\d$/.test(value))) {
+        finalValues.forEach((_,i)=>highlightIndices.add(i));
+        bonuses.push({message:'6 liczb jednocyfrowych',reward:5});
       }
 
       const sequence=findSequenceRun(finalValues.map(value=>Number(value)));
       if(sequence) {
-        for(let i=sequence.start;i<sequence.start+sequence.length;i++) {
-          slots[i].parentElement.classList.add('winning');
-        }
+        for(let i=sequence.start;i<sequence.start+sequence.length;i++) highlightIndices.add(i);
         const sequenceRewards={3:100,4:300,5:1000,6:3000,7:300,8:1000,9:3000,10:5000};
         const reward=sequenceRewards[sequence.length];
-        if(reward) {
-          showReward(`+${reward} monet — sekwencja ${sequence.length} cyfr po kolei!`,reward);
-          return;
-        }
+        if(reward) bonuses.push({message:`sekwencja ${sequence.length} cyfr po kolei`,reward});
       }
 
-      if(!run) return;
-      for(let i=run.start;i<run.start+run.length;i++) {
-        slots[i].parentElement.classList.add('winning');
+      if(run) {
+        for(let i=run.start;i<run.start+run.length;i++) highlightIndices.add(i);
+        const rewards={3:5,4:30,5:330,6:1000};
+        const reward=rewards[run.length];
+        if(reward) bonuses.push({message:`${run.length} x cyfra ${run.digit} obok siebie`,reward});
       }
-      const rewards={3:5,4:30,5:330,6:1000};
-      const reward=rewards[run.length];
-      if(!reward) return;
-      showReward(`+${reward} monet — ${run.length} x cyfra ${run.digit} obok siebie!`,reward);
+
+      if(total<=20 || total>500) {
+        highlightIndices.clear();
+        finalValues.forEach((_,i)=>highlightIndices.add(i));
+        bonuses.push({message:'suma liczb <=20 lub >500',reward:100});
+      }
+
+      if(bonuses.length===0) return;
+
+      highlightIndices.forEach(i=>slots[i].parentElement.classList.add('winning'));
+      const totalReward=bonuses.reduce((sum,bonus)=>sum+bonus.reward,0);
+      const details=bonuses.map(bonus=>`${bonus.message}: +${bonus.reward}`).join(' | ');
+      showReward(`${details} | ŁĄCZNIE: +${totalReward} monet`,totalReward);
     }
 
     function randomDisplayNumber() {

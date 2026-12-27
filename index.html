@@ -273,6 +273,32 @@
       to { filter:brightness(1.3); box-shadow:0 0 16px #bff3ff,0 0 32px rgba(134,220,245,.9),0 5px 10px #000; }
     }
     .potion-toggle:focus-visible { outline:2px solid #a9e8ff; outline-offset:3px; }
+    .black-market-toggle {
+      position:fixed; right:clamp(16px,3vw,38px); top:clamp(284px,37vh,308px);
+      z-index:30; width:46px; height:46px; padding:0;
+      display:grid; place-items:center; border:2px solid #77776c; border-radius:50%;
+      background:linear-gradient(#4a4a4e,#26262a); color:#7cff72;
+      font:900 20px Arial,sans-serif; cursor:pointer;
+      box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .black-market-toggle:hover { filter:brightness(1.18); transform:scale(1.05); }
+    .black-market-toggle:focus-visible { outline:2px solid #7cff72; outline-offset:3px; }
+    .black-market-toggle.active { color:#fff; border-color:#7cff72; background:linear-gradient(#347d31,#183b17); box-shadow:0 0 14px rgba(124,255,114,.75),0 5px 10px #000; }
+    .black-market-panel {
+      position:fixed; right:clamp(16px,3vw,38px); top:clamp(338px,44vh,362px);
+      z-index:25; width:min(280px,calc(100vw - 32px)); max-height:calc(100vh - 378px); overflow-y:auto;
+      border:3px solid #68686d; border-radius:10px; background:linear-gradient(145deg,#29292d,#151518);
+      box-shadow:0 16px 35px #000,inset 0 0 18px rgba(255,255,255,.04); padding:14px;
+      opacity:0; transform:translateY(-8px); pointer-events:none; transition:opacity .18s,transform .18s; font-family:Arial,sans-serif;
+    }
+    .black-market-panel.open { opacity:1; transform:translateY(0); pointer-events:auto; }
+    .black-market-panel h2 { margin:0 0 12px; color:#7cff72; font-size:16px; letter-spacing:.12em; }
+    .black-market-card { border:2px solid #55555b; border-radius:8px; background:#1d1d20; padding:10px; }
+    .black-market-name { color:#7cff72; font-weight:900; font-size:14px; }
+    .black-market-description { color:#bbb; font-size:12px; line-height:1.45; margin-top:7px; }
+    .black-market-status { min-height:16px; margin-top:8px; color:#d9b84b; font-size:12px; font-weight:bold; }
+    .black-market-card button { width:100%; height:38px; margin-top:9px; border:0; border-radius:5px; background:#77c96d; color:#10230f; font-weight:900; cursor:pointer; }
+    .black-market-card button:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
     .potion-shop {
       position:fixed; right:clamp(16px,3vw,38px); top:clamp(230px,30vh,254px);
       z-index:25; width:min(280px,calc(100vw - 32px));
@@ -465,6 +491,16 @@
     </aside>
     <button class="shop-toggle" id="shop-toggle" aria-label="Otwórz sklep ulepszeń" aria-expanded="false" title="Sklep ulepszeń">🛒</button>
     <button class="potion-toggle" id="potion-toggle" aria-label="Otwórz sklep z potkami" aria-expanded="false" title="Sklep z potkami">🧪</button>
+    <button class="black-market-toggle" id="black-market-toggle" aria-label="Otwórz Black Market" aria-expanded="false" title="Black Market">☠</button>
+    <aside class="black-market-panel" id="black-market-panel" aria-label="Black Market">
+      <h2>BLACK MARKET</h2>
+      <div class="black-market-card">
+        <div class="black-market-name">Are you lucky enough?</div>
+        <div class="black-market-description">Masz 5 minut, aby złapać koniczynę. Sukces: +10% na 15 minut. Porażka: koniczyna jest zablokowana na 15 minut.</div>
+        <div class="black-market-status" id="black-market-status"></div>
+        <button id="black-market-card-button" type="button">WYBIERZ KARTĘ</button>
+      </div>
+    </aside>
     <aside class="potion-shop" id="potion-shop" aria-label="Sklep z potkami">
       <h2>POTION SHOP</h2>
       <label class="potion-slider" for="potion-volume"><span>Głośność potek</span><span id="potion-volume-value">70%</span><input type="range" id="potion-volume" min="0" max="100" value="70"></label>
@@ -619,10 +655,16 @@
     const ROLL_SPEED_DURATION=5*60*1000;
     const ROLL_SPEED_COST=500;
     const CLOVER_DURATION=5*60*1000;
-    const CLOVER_INCREASE=.05;
+    const CLOVER_INCREASE=.10;
     const CLOVER_MAX_CHANCE=1;
+    const BLACK_MARKET_CHALLENGE_DURATION=5*60*1000;
+    const BLACK_MARKET_EFFECT_DURATION=15*60*1000;
     let rollSpeedUntil=Number.isSafeInteger(progress.rollSpeedUntil) ? progress.rollSpeedUntil : 0;
     let cloverUntil=Number.isSafeInteger(progress.cloverUntil) ? progress.cloverUntil : 0;
+    let blackMarketChallengeUntil=Number.isSafeInteger(progress.blackMarketChallengeUntil) ? progress.blackMarketChallengeUntil : 0;
+    let blackMarketCooldownUntil=Number.isSafeInteger(progress.blackMarketCooldownUntil) ? progress.blackMarketCooldownUntil : 0;
+    let blackMarketEffectUntil=Number.isSafeInteger(progress.blackMarketEffectUntil) ? progress.blackMarketEffectUntil : 0;
+    let blackMarketChallengeResolved=false;
     const permanentRollSpeedBonus=()=>permanentRollSpeedClaims*100;
     const calculateRollDuration=()=>Math.max(100,1700-fasterRollLevel*100-(rollSpeedUntil>Date.now()?1000:0)-permanentRollSpeedBonus());
     let rollDuration=calculateRollDuration();
@@ -849,6 +891,10 @@
     const sfxVolumeSlider=document.getElementById('sfx-volume');
     const sfxVolumeValue=document.getElementById('sfx-volume-value');
     const musicSettingsStatus=document.getElementById('music-settings-status');
+    const blackMarketToggle=document.getElementById('black-market-toggle');
+    const blackMarketPanel=document.getElementById('black-market-panel');
+    const blackMarketStatus=document.getElementById('black-market-status');
+    const blackMarketCardButton=document.getElementById('black-market-card-button');
 
     function updateMusicSettingsUi() {
       musicEnabledCheckbox.checked=musicEnabled;
@@ -925,7 +971,7 @@
       const cloverClaimed=cloverAchievementClaimed();
       cloverCard.innerHTML=`
         <div class="achievement-name">🍀 CZTEROLISTNA KONICZYNA</div>
-        <div class="achievement-progress">${cloverCaught>=1?'1':'0'} / 1 złapanie — nagroda: +5% na 5 minut</div>
+        <div class="achievement-progress">${cloverCaught>=1?'1':'0'} / 1 złapanie — nagroda: +10% na 5 minut</div>
         <div class="achievement-track"><div class="achievement-track-fill" style="width:${cloverReached?100:0}%"></div></div>
         <button class="claim-btn" ${cloverReached&&!cloverClaimed?'':'disabled'}>${cloverClaimed?'ODEBRANO':cloverReached?'ODBIERZ':'ZAMKNIĘTE'}</button>
       `;
@@ -1002,7 +1048,7 @@
       updateAchievements();
       updatePotionShop();
       updateShop();
-      rewardToast.textContent='OSIĄGNIĘCIE ODBRANE: LUCKY CLOVER +5% na 5 minut';
+      rewardToast.textContent='OSIĄGNIĘCIE ODBRANE: LUCKY CLOVER +10% na 5 minut';
       rewardToast.classList.add('show');
       clearTimeout(rewardToast.hideTimer);
       rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
@@ -1103,14 +1149,21 @@
     shopToggle.addEventListener('click',()=>{
       const open=shop.classList.toggle('open');
       shopToggle.setAttribute('aria-expanded',String(open));
-      if(open) potionShop.classList.remove('open');
+      if(open) { potionShop.classList.remove('open'); blackMarketPanel.classList.remove('open'); }
     });
 
     potionToggle.addEventListener('click',()=>{
       const open=potionShop.classList.toggle('open');
       potionToggle.setAttribute('aria-expanded',String(open));
-      if(open) shop.classList.remove('open');
+      if(open) { shop.classList.remove('open'); blackMarketPanel.classList.remove('open'); }
       updatePotionShop();
+    });
+
+    blackMarketToggle.addEventListener('click',()=>{
+      const open=blackMarketPanel.classList.toggle('open');
+      blackMarketToggle.setAttribute('aria-expanded',String(open));
+      if(open) { shop.classList.remove('open'); potionShop.classList.remove('open'); achievementPanel.classList.remove('open'); }
+      updateBlackMarket();
     });
 
     document.getElementById('info-turbo').addEventListener('click',()=>{
@@ -1137,7 +1190,7 @@
         const seconds=Math.ceil(cloverRemaining/1000);
         const minutes=Math.floor(seconds/60);
         const rest=seconds%60;
-        potionShop.querySelector('.potion-description').textContent=`LUCKY CLOVER: +5% przez ${minutes}:${String(rest).padStart(2,'0')} (łącznie szansa: ${Math.round(doubleDigitChance()*100)}%)`;
+        potionShop.querySelector('.potion-description').textContent=`LUCKY CLOVER: +10% przez ${minutes}:${String(rest).padStart(2,'0')} (łącznie szansa: ${Math.round(doubleDigitChance()*100)}%)`;
       } else if(cloverUntil!==0) {
         cloverUntil=0;
         saveProgress({cloverUntil});
@@ -1242,12 +1295,24 @@
       activeClover=null;
       cloverCaught++;
       const now=Date.now();
-      cloverUntil=cloverUntil>now ? cloverUntil+CLOVER_DURATION : now+CLOVER_DURATION;
-      saveProgress({cloverCaught,cloverUntil});
+
+      if(blackMarketChallengeUntil>now&&!blackMarketChallengeResolved) {
+        blackMarketChallengeResolved=true;
+        blackMarketChallengeUntil=0;
+        cloverUntil=now+BLACK_MARKET_EFFECT_DURATION;
+        blackMarketEffectUntil=now+BLACK_MARKET_EFFECT_DURATION;
+        saveProgress({cloverCaught,cloverUntil,blackMarketChallengeUntil:0,blackMarketEffectUntil,blackMarketCooldownUntil:0});
+        rewardToast.textContent='BLACK MARKET SUKCES: LUCKY CLOVER +10% przez 15 minut';
+      } else {
+        cloverUntil=cloverUntil>now ? cloverUntil+CLOVER_DURATION : now+CLOVER_DURATION;
+        saveProgress({cloverCaught,cloverUntil});
+        rewardToast.textContent='LUCKY CLOVER: +10% szansy na liczbę dwucyfrową +5 minut';
+      }
+
       updateAchievements();
       updatePotionShop();
       updateShop();
-      rewardToast.textContent='LUCKY CLOVER: +5% szansy na liczbę dwucyfrową +5 minut';
+      updateBlackMarket();
       rewardToast.classList.add('show');
       clearTimeout(rewardToast.hideTimer);
       rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
@@ -1255,8 +1320,76 @@
     }
 
     setInterval(()=>{
-      if(Math.random()<1/cloverChanceDenominator()) spawnClover();
+      const now=Date.now();
+      const blackMarketLocked=blackMarketCooldownUntil>now||blackMarketEffectUntil>now;
+      if(!blackMarketLocked&&Math.random()<1/cloverChanceDenominator()) spawnClover();
     },1000);
+
+    function formatRemaining(milliseconds) {
+      const seconds=Math.max(0,Math.ceil(milliseconds/1000));
+      const minutes=Math.floor(seconds/60);
+      return `${minutes}:${String(seconds%60).padStart(2,'0')}`;
+    }
+
+    function updateBlackMarket() {
+      const now=Date.now();
+      const challengeRemaining=Math.max(0,blackMarketChallengeUntil-now);
+      const cooldownRemaining=Math.max(0,blackMarketCooldownUntil-now);
+      const effectRemaining=Math.max(0,blackMarketEffectUntil-now);
+      const blocked=challengeRemaining>0||cooldownRemaining>0||effectRemaining>0;
+
+      blackMarketToggle.classList.toggle('active',blocked);
+      blackMarketCardButton.disabled=blocked;
+
+      if(challengeRemaining>0) {
+        blackMarketStatus.textContent=`WYZWANIE — złap koniczynę: ${formatRemaining(challengeRemaining)}`;
+        blackMarketCardButton.textContent='WYZWANIE AKTYWNE';
+      } else if(blackMarketChallengeUntil!==0&&!blackMarketChallengeResolved) {
+        const now=Date.now();
+        blackMarketChallengeUntil=0;
+        blackMarketCooldownUntil=now+BLACK_MARKET_EFFECT_DURATION;
+        cloverUntil=0;
+        if(activeClover) { activeClover.remove(); activeClover=null; }
+        saveProgress({blackMarketChallengeUntil:0,blackMarketCooldownUntil,cloverUntil:0});
+        rewardToast.textContent='BLACK MARKET PORAŻKA: koniczyna zablokowana na 15 minut';
+        rewardToast.classList.add('show');
+        clearTimeout(rewardToast.hideTimer);
+        rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+        updateBlackMarket();
+        return;
+      } else if(effectRemaining>0) {
+        blackMarketStatus.textContent=`LUCKY CLOVER +10% — karta zablokowana: ${formatRemaining(effectRemaining)}`;
+        blackMarketCardButton.textContent='KONICZYNA AKTYWNA';
+      } else if(cooldownRemaining>0) {
+        blackMarketStatus.textContent=`Klauzula — karta i koniczyna zablokowane: ${formatRemaining(cooldownRemaining)}`;
+        blackMarketCardButton.textContent='BLOKADA AKTYWNA';
+      } else {
+        const hadExpiredTimers=blackMarketChallengeUntil!==0||blackMarketCooldownUntil!==0||blackMarketEffectUntil!==0;
+        blackMarketChallengeUntil=0;
+        blackMarketCooldownUntil=0;
+        blackMarketEffectUntil=0;
+        if(hadExpiredTimers) saveProgress({blackMarketChallengeUntil:0,blackMarketCooldownUntil:0,blackMarketEffectUntil:0});
+        blackMarketStatus.textContent='Wybierz kartę i złap koniczynę w ciągu 5 minut.';
+        blackMarketCardButton.textContent='WYBIERZ KARTĘ';
+      }
+    }
+
+    blackMarketCardButton.addEventListener('click',()=>{
+      const now=Date.now();
+      if(blackMarketChallengeUntil>now||blackMarketCooldownUntil>now||blackMarketEffectUntil>now) return;
+      blackMarketChallengeResolved=false;
+      blackMarketChallengeUntil=now+BLACK_MARKET_CHALLENGE_DURATION;
+      blackMarketCooldownUntil=0;
+      blackMarketEffectUntil=0;
+      saveProgress({blackMarketChallengeUntil,blackMarketCooldownUntil:0,blackMarketEffectUntil:0});
+      rewardToast.textContent='BLACK MARKET: WYZWANIE — masz 5 minut na złapanie koniczyny!';
+      rewardToast.classList.add('show');
+      clearTimeout(rewardToast.hideTimer);
+      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+      updateBlackMarket();
+    });
+
+    setInterval(updateBlackMarket,1000);
 
     luckyCharmButton.addEventListener('click',()=>{
       if(luckyCharmUpgrades>=LUCKY_CHARM_MAX_PURCHASES) return;

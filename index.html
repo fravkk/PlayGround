@@ -827,8 +827,8 @@
 
       const cloverReached=cloverCaught>=1;
       const luckySixReached=luckySixCaught>=1;
-      const sumReached=totalRolledNumberSum>=10000;
-      const sumClaimed=claimedAchievements.sum10000===true;
+      const sumReached=totalRolledNumberSum>=100000;
+      const sumClaimed=claimedAchievements.sum100000===true;
       achievementToggle.classList.toggle('ready',(!!nextAchievement&&totalRolls>=nextAchievement.threshold)||(cloverReached&&!cloverAchievementClaimed())||(luckySixReached&&!luckySixAchievementClaimed())||(sumReached&&!sumClaimed));
 
       const luckySixCard=document.createElement('div');
@@ -862,9 +862,9 @@
       const sumCard=document.createElement('div');
       sumCard.className=`achievement-upgrade${sumClaimed?' claimed':''}`;
       sumCard.innerHTML=`
-        <div class="achievement-name">🔢 SUMA 10 000</div>
-        <div class="achievement-progress">${Math.min(totalRolledNumberSum,10000)} / 10000 sumy liczb — nagroda: permanentny Roll Speed -0,1 s</div>
-        <div class="achievement-track"><div class="achievement-track-fill" style="width:${Math.max(0,Math.min(100,totalRolledNumberSum/100*100))}%"></div></div>
+        <div class="achievement-name">🔢 SUMA 100 000</div>
+        <div class="achievement-progress">${Math.min(totalRolledNumberSum,100000)} / 100000 sumy liczb — nagroda: permanentny Roll Speed -0,1 s</div>
+        <div class="achievement-track"><div class="achievement-track-fill" style="width:${Math.max(0,Math.min(100,totalRolledNumberSum/1000*100))}%"></div></div>
         <button class="claim-btn" ${sumReached&&!sumClaimed?'':'disabled'}>${sumClaimed?'ODEBRANO':sumReached?'ODBIERZ':'ZAMKNIĘTE'}</button>
       `;
       if(sumReached&&!sumClaimed) {
@@ -935,15 +935,15 @@
     }
 
     function claimSumAchievement() {
-      if(totalRolledNumberSum<10000 || claimedAchievements.sum10000===true) return;
-      claimedAchievements.sum10000=true;
+      if(totalRolledNumberSum<100000 || claimedAchievements.sum100000===true) return;
+      claimedAchievements.sum100000=true;
       permanentRollSpeedClaims=1;
       rollDuration=calculateRollDuration();
       saveProgress({claimedAchievements,permanentRollSpeedClaims,totalRolledNumberSum});
       updateAchievements();
       updatePotionShop();
       updateShop();
-      rewardToast.textContent='OSIĄGNIĘCIE ODBRANE: SUMA 10 000 — permanentny Roll Speed -0,1 s';
+      rewardToast.textContent='OSIĄGNIĘCIE ODBRANE: SUMA 100 000 — permanentny Roll Speed -0,1 s';
       rewardToast.classList.add('show');
       clearTimeout(rewardToast.hideTimer);
       rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);

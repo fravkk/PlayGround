@@ -1092,6 +1092,7 @@
       if(bonuses.length===0) return;
 
       highlightIndices.forEach(i=>slots[i].parentElement.classList.add('winning'));
+      goldenWinFanfare();
       const totalReward=bonuses.reduce((sum,bonus)=>sum+bonus.reward,0);
       const details=bonuses.map(bonus=>`${bonus.message}: +${bonus.reward}`).join(' | ');
       showReward(`${details} | ŁĄCZNIE: +${totalReward} monet`,totalReward);
@@ -1101,6 +1102,51 @@
       return Math.random()<doubleDigitChance()
         ? Math.floor(Math.random()*90)+10
         : Math.floor(Math.random()*10);
+    }
+
+    function goldenWinFanfare() {
+      const ctx=getAudioContext();
+      const now=ctx.currentTime;
+      const notes=[261.63,329.63,392,523.25,659.25];
+
+      notes.forEach((frequency,index)=>{
+        const delay=index*.065;
+        const osc=ctx.createOscillator();
+        const shimmer=ctx.createOscillator();
+        const gain=ctx.createGain();
+        const shimmerGain=ctx.createGain();
+
+        osc.type=index<3?'triangle':'square';
+        osc.frequency.setValueAtTime(frequency,now+delay);
+        shimmer.type='sine';
+        shimmer.frequency.setValueAtTime(frequency*2.01,now+delay);
+        gain.gain.setValueAtTime(.0001,now+delay);
+        gain.gain.exponentialRampToValueAtTime(index===4?.14:.11,now+delay+.018);
+        gain.gain.exponentialRampToValueAtTime(.0001,now+delay+.32);
+        shimmerGain.gain.setValueAtTime(.035,now+delay);
+        shimmerGain.gain.exponentialRampToValueAtTime(.0001,now+delay+.18);
+
+        osc.connect(gain).connect(getSfxGain());
+        shimmer.connect(shimmerGain).connect(getSfxGain());
+        osc.start(now+delay);
+        shimmer.start(now+delay);
+        osc.stop(now+delay+.34);
+        shimmer.stop(now+delay+.20);
+      });
+
+      const sparkleBuffer=ctx.createBuffer(1,ctx.sampleRate*.22,ctx.sampleRate);
+      const sparkleData=sparkleBuffer.getChannelData(0);
+      for(let i=0;i<sparkleData.length;i++) sparkleData[i]=(Math.random()*2-1)*(1-i/sparkleData.length);
+      const sparkle=ctx.createBufferSource();
+      const highpass=ctx.createBiquadFilter();
+      const sparkleGain=ctx.createGain();
+      sparkle.buffer=sparkleBuffer;
+      highpass.type='highpass';
+      highpass.frequency.value=2600;
+      sparkleGain.gain.setValueAtTime(.075,now+.08);
+      sparkleGain.gain.exponentialRampToValueAtTime(.0001,now+.30);
+      sparkle.connect(highpass).connect(sparkleGain).connect(getSfxGain());
+      sparkle.start(now+.08);
     }
 
     function reelTick(pitch=400) {

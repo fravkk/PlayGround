@@ -201,6 +201,15 @@
         </div>
         <div class="upgrade-info" id="turbo-info">Skraca czas przewijania liczb o 0,1 sekundy. Ulepszenie jednorazowe i trwa po wyjściu z gry.</div>
       </div>
+      <div class="upgrade">
+        <div class="upgrade-name">LUCKY CHARM</div>
+        <div class="upgrade-actions">
+          <button class="buy-btn" id="buy-lucky-charm">KUP — 50 MONET</button>
+          <button class="info-btn" id="info-lucky-charm">INFO</button>
+        </div>
+        <div class="upgrade-info" id="lucky-charm-info">Każdy zakup zwiększa szansę na liczbę dwucyfrową o 2 punkty procentowe. Ulepszenie można kupować wielokrotnie.</div>
+        <div class="shop-message" id="lucky-charm-chance"></div>
+      </div>
       <div class="shop-message" id="shop-message"></div>
     </aside>
     <div class="reward-toast" id="reward-toast"></div>
@@ -247,6 +256,11 @@
     const progress=loadProgress();
     let coins=Number.isFinite(progress.coins) && progress.coins>=0 ? progress.coins : 0;
     let turboOwned=progress.turboOwned===true;
+    const LUCKY_CHARM_MAX_PURCHASES=Math.floor((1-.33)/.02);
+    let luckyCharmUpgrades=Number.isInteger(progress.luckyCharmUpgrades)
+      ? Math.max(0,Math.min(LUCKY_CHARM_MAX_PURCHASES,progress.luckyCharmUpgrades))
+      : 0;
+    const doubleDigitChance=()=>Math.min(1,.33+luckyCharmUpgrades*.02);
     let rollDuration=turboOwned?1600:1700;
     let audioContext=null;
     const hint=document.querySelector('.hint');
@@ -291,12 +305,19 @@
     const shop=document.getElementById('shop');
     const shopToggle=document.getElementById('shop-toggle');
     const turboButton=document.getElementById('buy-turbo');
+    const luckyCharmButton=document.getElementById('buy-lucky-charm');
+    const luckyCharmChance=document.getElementById('lucky-charm-chance');
     const shopMessage=document.getElementById('shop-message');
 
     function updateShop() {
       if(turboOwned) {
         turboButton.disabled=true;
         turboButton.textContent='KUPIONE';
+      }
+      luckyCharmChance.textContent=`Szansa na liczbę dwucyfrową: ${Math.round(doubleDigitChance()*100)}%`;
+      if(luckyCharmUpgrades>=LUCKY_CHARM_MAX_PURCHASES) {
+        luckyCharmButton.disabled=true;
+        luckyCharmButton.textContent='MAKSYMALNA SZANSA';
       }
     }
 
@@ -307,6 +328,24 @@
 
     document.getElementById('info-turbo').addEventListener('click',()=>{
       document.getElementById('turbo-info').classList.toggle('show');
+    });
+
+    document.getElementById('info-lucky-charm').addEventListener('click',()=>{
+      document.getElementById('lucky-charm-info').classList.toggle('show');
+    });
+
+    luckyCharmButton.addEventListener('click',()=>{
+      if(luckyCharmUpgrades>=LUCKY_CHARM_MAX_PURCHASES) return;
+      if(coins<50) {
+        shopMessage.textContent='Potrzebujesz jeszcze co najmniej 50 monet.';
+        return;
+      }
+      coins-=50;
+      luckyCharmUpgrades++;
+      coinCount.textContent=coins;
+      shopMessage.textContent=`Lucky Charm kupiony! Szansa na liczbę dwucyfrową wzrosła o 2%.`;
+      saveProgress({luckyCharmUpgrades});
+      updateShop();
     });
 
     turboButton.addEventListener('click',()=>{
@@ -454,7 +493,7 @@
     }
 
     function randomDisplayNumber() {
-      return Math.random()<.33
+      return Math.random()<doubleDigitChance()
         ? Math.floor(Math.random()*90)+10
         : Math.floor(Math.random()*10);
     }

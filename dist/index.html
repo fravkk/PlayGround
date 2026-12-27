@@ -420,6 +420,9 @@
       <label class="music-setting"><input type="checkbox" id="music-enabled"> Włącz muzykę w grze</label>
       <label class="volume-setting" for="music-volume"><span>Głośność muzyki</span><span class="volume-value" id="music-volume-value">70%</span><input type="range" id="music-volume" min="0" max="100" value="70"></label>
       <label class="volume-setting" for="sfx-volume"><span>Głośność dźwięków maszyny</span><span class="volume-value" id="sfx-volume-value">80%</span><input type="range" id="sfx-volume" min="0" max="100" value="80"></label>
+      <div class="music-settings-status">BEST ROLL</div>
+      <div class="music-settings-status" id="best-roll-values">Brak — zrób pierwszy roll</div>
+      <div class="music-settings-status" id="best-roll-reward">Najlepszy roll: 0 monet</div>
       <div class="music-settings-status" id="music-settings-status">Muzyka uruchomi się po pierwszej interakcji.</div>
     </aside>
     <button class="achievement-toggle" id="achievement-toggle" aria-label="Otwórz osiągnięcia" aria-expanded="false" title="Osiągnięcia">🏆</button>
@@ -435,6 +438,11 @@
         <div class="potion-name">ROLL SPEED</div>
         <div class="potion-description">Krótki roll: -1,0 sekundy przez 5 minut.</div>
         <button class="potion-buy" id="buy-roll-speed">KUP — 500 MONET</button>
+      </div>
+      <div class="potion-item">
+        <div class="potion-name">DOUBLE COINS</div>
+        <div class="potion-description">Podwaja wszystkie wygrane monety przez 5 minut.</div>
+        <button class="potion-buy" id="buy-double-coins">KUP — 1000 MONET</button>
       </div>
     </aside>
     <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
@@ -465,6 +473,15 @@
         </div>
         <div class="upgrade-info" id="clover-chance-info">Zwiększa szansę na pojawienie się koniczyny: 1/1000, 1/900, 1/800, 1/700, 1/600, 1/500.</div>
         <div class="shop-message" id="clover-chance-level"></div>
+      </div>
+      <div class="upgrade">
+        <div class="upgrade-name">JACKPOT CHANCE</div>
+        <div class="upgrade-actions">
+          <button class="buy-btn" id="buy-jackpot-chance">KUP — 75 ROLLI: 5 MONET</button>
+          <button class="info-btn" id="info-jackpot-chance">INFO</button>
+        </div>
+        <div class="upgrade-info" id="jackpot-chance-info">Co każde 75 rolli zwiększa szansę o 5%. Po losowaniu każda liczba od drugiej ma osobną szansę zamienić się w pierwszą liczbę.</div>
+        <div class="shop-message" id="jackpot-chance-level"></div>
       </div>
       <div class="shop-message" id="shop-message"></div>
     </aside>
@@ -550,6 +567,15 @@
     let cloverCaught=Number.isSafeInteger(progress.cloverCaught) && progress.cloverCaught>=0 ? progress.cloverCaught : 0;
     let luckySixCaught=Number.isSafeInteger(progress.luckySixCaught) && progress.luckySixCaught>=0 ? progress.luckySixCaught : 0;
     let autoRollEnabled=progress.autoRollEnabled===true;
+    let doubleCoinsUntil=Number.isSafeInteger(progress.doubleCoinsUntil) ? progress.doubleCoinsUntil : 0;
+    let jackpotChanceLevel=Number.isInteger(progress.jackpotChanceLevel)
+      ? Math.max(0,progress.jackpotChanceLevel)
+      : 0;
+    const JACKPOT_CHANCE_STEP=5;
+    const JACKPOT_CHANCE_ROLL_INTERVAL=75;
+    let bestRoll=progress.bestRoll && typeof progress.bestRoll==='object'
+      ? {values:Array.isArray(progress.bestRoll.values)?progress.bestRoll.values.slice(0,6).map(Number):[],reward:Number.isSafeInteger(progress.bestRoll.reward)?progress.bestRoll.reward:0}
+      : {values:[],reward:0};
     const cloverAchievementClaimed=()=>claimedAchievements.clover===true;
     const luckySixAchievementClaimed=()=>claimedAchievements.luckySix===true;
     const doubleDigitChance=()=>Math.min(CLOVER_MAX_CHANCE,LUCKY_CHARM_BASE_CHANCE+luckyCharmUpgrades*LUCKY_CHARM_INCREASE+(cloverUntil>Date.now()?CLOVER_INCREASE:0));
@@ -1003,6 +1029,23 @@
         cloverChanceButton.disabled=false;
         cloverChanceButton.textContent=`KUP — ${CLOVER_CHANCE_LEVELS[cloverChanceLevel+1].cost} MONET`;
       }
+
+      const jackpotChanceText=document.getElementById('jackpot-chance-level');
+      const jackpotChanceButton=document.getElementById('buy-jackpot-chance');
+      const jackpotChanceMilestone=Math.floor(totalRolls/JACKPOT_CHANCE_ROLL_INTERVAL);
+      const currentChance=Math.min(100,jackpotChanceLevel*JACKPOT_CHANCE_STEP);
+      jackpotChanceText.textContent=`Poziom ${jackpotChanceLevel} — szansa: ${currentChance}% | rolli do +5%: ${JACKPOT_CHANCE_ROLL_INTERVAL-(totalRolls%JACKPOT_CHANCE_ROLL_INTERVAL)}`;
+      jackpotChanceButton.disabled=jackpotChanceMilestone<=jackpotChanceLevel;
+      jackpotChanceButton.textContent=jackpotChanceMilestone>jackpotChanceLevel
+        ? 'KUP — 5 MONET'
+        : `NASTĘPNY PO ${(jackpotChanceLevel+1)*JACKPOT_CHANCE_ROLL_INTERVAL} ROLLACH`;
+
+      const bestValues=document.getElementById('best-roll-values');
+      const bestReward=document.getElementById('best-roll-reward');
+      if(bestRoll.values.length===6) {
+        bestValues.textContent=bestRoll.values.join('  ');
+        bestReward.textContent=`Najlepszy roll: ${bestRoll.reward} monet`;
+      }
     }
 
     shopToggle.addEventListener('click',()=>{
@@ -1028,12 +1071,16 @@
     document.getElementById('info-clover-chance').addEventListener('click',()=>{
       document.getElementById('clover-chance-info').classList.toggle('show');
     });
+    document.getElementById('info-jackpot-chance').addEventListener('click',()=>{
+      document.getElementById('jackpot-chance-info').classList.toggle('show');
+    });
 
     function updatePotionShop() {
       const now=Date.now();
       const remaining=Math.max(0,rollSpeedUntil-now);
       const cloverRemaining=Math.max(0,cloverUntil-now);
-      potionToggle.classList.toggle('active',remaining>0||cloverRemaining>0);
+      const doubleCoinsRemaining=Math.max(0,doubleCoinsUntil-now);
+      potionToggle.classList.toggle('active',remaining>0||cloverRemaining>0||doubleCoinsRemaining>0);
       if(cloverRemaining>0) {
         const seconds=Math.ceil(cloverRemaining/1000);
         const minutes=Math.floor(seconds/60);
@@ -1057,6 +1104,19 @@
         rollSpeedButton.textContent='KUP — 500 MONET';
         rollDuration=calculateRollDuration();
       }
+
+      const doubleCoinsButton=document.getElementById('buy-double-coins');
+      if(doubleCoinsRemaining>0) {
+        const seconds=Math.ceil(doubleCoinsRemaining/1000);
+        const minutes=Math.floor(seconds/60);
+        const rest=seconds%60;
+        doubleCoinsButton.disabled=true;
+        doubleCoinsButton.textContent=`AKTYWNA — ${minutes}:${String(rest).padStart(2,'0')}`;
+      } else {
+        doubleCoinsUntil=0;
+        doubleCoinsButton.disabled=false;
+        doubleCoinsButton.textContent='KUP — 1000 MONET';
+      }
     }
 
     rollSpeedButton.addEventListener('click',()=>{
@@ -1071,6 +1131,21 @@
       saveProgress({coins,rollSpeedUntil});
       updatePotionShop();
       potionShop.querySelector('.potion-description').textContent='Roll Speed aktywny: -1,0 sekundy przez 5 minut.';
+    });
+
+    const doubleCoinsButton=document.getElementById('buy-double-coins');
+    doubleCoinsButton.addEventListener('click',()=>{
+      if(Date.now()<doubleCoinsUntil) return;
+      const cost=1000;
+      if(coins<cost) {
+        potionShop.querySelector('.potion-description').textContent=`Potrzebujesz jeszcze co najmniej ${cost-coins} monet na Double Coins.`;
+        return;
+      }
+      coins-=cost;
+      doubleCoinsUntil=Date.now()+5*60*1000;
+      coinCount.textContent=coins;
+      saveProgress({coins,doubleCoinsUntil});
+      updatePotionShop();
     });
 
     updatePotionShop();
@@ -1147,6 +1222,21 @@
       coinCount.textContent=coins;
       shopMessage.textContent=`Clover Chance ulepszony do poziomu ${cloverChanceLevel}! Szansa to teraz 1/${cloverChanceDenominator()}.`;
       saveProgress({coins,cloverChanceLevel});
+      updateShop();
+    });
+
+    document.getElementById('buy-jackpot-chance').addEventListener('click',()=>{
+      const unlockedMilestones=Math.floor(totalRolls/JACKPOT_CHANCE_ROLL_INTERVAL);
+      if(jackpotChanceLevel>=unlockedMilestones) return;
+      if(coins<5) {
+        shopMessage.textContent=`Potrzebujesz jeszcze co najmniej ${5-coins} monet na Jackpot Chance.`;
+        return;
+      }
+      coins-=5;
+      jackpotChanceLevel++;
+      coinCount.textContent=coins;
+      shopMessage.textContent=`Jackpot Chance ulepszony do poziomu ${jackpotChanceLevel}! Szansa wynosi ${jackpotChanceLevel*JACKPOT_CHANCE_STEP}%.`;
+      saveProgress({coins,jackpotChanceLevel});
       updateShop();
     });
 
@@ -1301,15 +1391,25 @@
 
     function showReward(message, reward) {
       clearTimeout(rewardTimer);
-      coins+=reward;
+      const doubled=doubleCoinsUntil>Date.now();
+      const awardedReward=doubled?reward*2:reward;
+      coins+=awardedReward;
       coinCount.textContent=coins;
       saveProgress();
+
+      const displayMessage=doubled?`${message} | DOUBLE COINS: ×2 -> +${awardedReward} monet`:message;
+      const bestValues=slots.map(slot=>Number(slot.textContent));
+      if(awardedReward>bestRoll.reward || (awardedReward===bestRoll.reward && bestRoll.values.length===0)) {
+        bestRoll={values:bestValues,reward:awardedReward};
+        saveProgress({bestRoll});
+        updateShop();
+      }
 
       const jackpot=reward>=1000;
       const displayDuration=jackpot?7200:3600;
       const jackpotMessage=jackpot?`★ JACKPOT ★ ${message} ★ JACKPOT ★`:message;
 
-      rewardToast.textContent=jackpotMessage;
+      rewardToast.textContent=jackpotMessage.replace(message,displayMessage);
       rewardToast.classList.add('show');
       clearTimeout(rewardToast.hideTimer);
       rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),displayDuration);
@@ -1572,6 +1672,13 @@
           setTimeout(()=>el.parentElement.classList.remove('flash'),300);
         });
         const finalValues=slots.map(el=>Number(el.textContent));
+        const jackpotChance=Math.min(100,jackpotChanceLevel*JACKPOT_CHANCE_STEP)/100;
+        if(jackpotChance>0 && finalValues.length===6) {
+          for(let i=1;i<finalValues.length;i++) {
+            if(Math.random()<jackpotChance) finalValues[i]=finalValues[0];
+          }
+          slots.forEach((slot,i)=>slot.textContent=finalValues[i]);
+        }
         if(finalValues.length===6) {
           const rolledSum=finalValues.reduce((sum,value)=>sum+value,0);
           totalRolledNumberSum+=rolledSum;

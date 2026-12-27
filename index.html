@@ -195,6 +195,20 @@
       box-shadow:0 0 12px #86dcf5,0 0 24px rgba(134,220,245,.75),0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.35);
       animation:potion-active 1s ease-in-out infinite alternate;
     }
+    .clover-drop {
+      position:fixed; z-index:40; left:-90px; top:var(--clover-top,20vh);
+      width:64px; height:64px; display:grid; place-items:center;
+      border:0; border-radius:50%; background:transparent;
+      font-size:52px; line-height:1; cursor:pointer;
+      filter:drop-shadow(0 5px 8px #000) drop-shadow(0 0 8px #79dc78);
+      animation:clover-fly var(--clover-duration,8s) linear forwards;
+    }
+    .clover-drop:focus-visible { outline:3px solid #a9ff9f; outline-offset:4px; border-radius:50%; }
+    @keyframes clover-fly {
+      from { left:-90px; transform:rotate(-20deg) scale(.9); }
+      50% { transform:rotate(20deg) scale(1.12); }
+      to { left:calc(100vw + 90px); transform:rotate(380deg) scale(.9); }
+    }
     @keyframes potion-active {
       from { filter:brightness(1); }
       to { filter:brightness(1.3); box-shadow:0 0 16px #bff3ff,0 0 32px rgba(134,220,245,.9),0 5px 10px #000; }
@@ -289,6 +303,7 @@
   </style>
 </head>
 <body>
+  <div id="clover-layer" aria-live="polite"></div>
   <main class="game">
     <h1 class="title">RNG MACHINE</h1>
     <div class="title-roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
@@ -395,11 +410,15 @@
     let claimedAchievements=progress.claimedAchievements && typeof progress.claimedAchievements==='object'
       ? {...progress.claimedAchievements}
       : {};
-    const doubleDigitChance=()=>Math.min(LUCKY_CHARM_MAX_CHANCE,LUCKY_CHARM_BASE_CHANCE+luckyCharmUpgrades*LUCKY_CHARM_INCREASE);
+    const doubleDigitChance=()=>Math.min(CLOVER_MAX_CHANCE,LUCKY_CHARM_BASE_CHANCE+luckyCharmUpgrades*LUCKY_CHARM_INCREASE+(cloverUntil>Date.now()?CLOVER_INCREASE:0));
     const luckyCharmCost=()=>LUCKY_CHARM_BASE_COST*Math.pow(2,luckyCharmUpgrades);
     const ROLL_SPEED_DURATION=5*60*1000;
     const ROLL_SPEED_COST=500;
+    const CLOVER_DURATION=5*60*1000;
+    const CLOVER_INCREASE=.05;
+    const CLOVER_MAX_CHANCE=1;
     let rollSpeedUntil=Number.isSafeInteger(progress.rollSpeedUntil) ? progress.rollSpeedUntil : 0;
+    let cloverUntil=Number.isSafeInteger(progress.cloverUntil) ? progress.cloverUntil : 0;
     let rollDuration=1700-fasterRollLevel*100-(rollSpeedUntil>Date.now()?1000:0);
     let audioContext=null;
     const hint=document.querySelector('.hint');
@@ -557,8 +576,20 @@
     });
 
     function updatePotionShop() {
-      const remaining=Math.max(0,rollSpeedUntil-Date.now());
-      potionToggle.classList.toggle('active',remaining>0);
+      const now=Date.now();
+      const remaining=Math.max(0,rollSpeedUntil-now);
+      const cloverRemaining=Math.max(0,cloverUntil-now);
+      potionToggle.classList.toggle('active',remaining>0||cloverRemaining>0);
+      if(cloverRemaining>0) {
+        const seconds=Math.ceil(cloverRemaining/1000);
+        const minutes=Math.floor(seconds/60);
+        const rest=seconds%60;
+        potionShop.querySelector('.potion-description').textContent=`LUCKY CLOVER: +5% przez ${minutes}:${String(rest).padStart(2,'0')} (łącznie szansa: ${Math.round(doubleDigitChance()*100)}%)`;
+      } else if(cloverUntil!==0) {
+        cloverUntil=0;
+        saveProgress({cloverUntil});
+        potionShop.querySelector('.potion-description').textContent='Krótki roll: -1,0 sekundy przez 5 minut.';
+      }
       if(remaining>0) {
         const seconds=Math.ceil(remaining/1000);
         const minutes=Math.floor(seconds/60);
@@ -590,6 +621,46 @@
 
     updatePotionShop();
     setInterval(updatePotionShop,1000);
+
+    const cloverLayer=document.getElementById('clover-layer');
+    let activeClover=null;
+
+    function spawnClover() {
+      if(activeClover) return;
+      activeClover=document.createElement('button');
+      activeClover.type='button';
+      activeClover.className='clover-drop';
+      activeClover.textContent='🍀';
+      activeClover.setAttribute('aria-label','Złap czterolistną koniczynę');
+      const duration=7000+Math.floor(Math.random()*4000);
+      activeClover.style.setProperty('--clover-top',`${12+Math.floor(Math.random()*68)}vh`);
+      activeClover.style.setProperty('--clover-duration',`${duration}ms`);
+      activeClover.addEventListener('click',()=>catchClover(),{once:true});
+      cloverLayer.appendChild(activeClover);
+      setTimeout(()=>{
+        if(activeClover) activeClover.remove();
+        activeClover=null;
+      },duration+100);
+    }
+
+    function catchClover() {
+      if(!activeClover) return;
+      activeClover.remove();
+      activeClover=null;
+      cloverUntil=Date.now()+CLOVER_DURATION;
+      saveProgress({cloverUntil});
+      updatePotionShop();
+      updateShop();
+      rewardToast.textContent='LUCKY CLOVER: +5% szansy na liczbę dwucyfrową przez 5 minut';
+      rewardToast.classList.add('show');
+      clearTimeout(rewardToast.hideTimer);
+      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+      winClunk();
+    }
+
+    setInterval(()=>{
+      if(Math.random()<1/1000) spawnClover();
+    },1000);
 
     luckyCharmButton.addEventListener('click',()=>{
       if(luckyCharmUpgrades>=LUCKY_CHARM_MAX_PURCHASES) return;

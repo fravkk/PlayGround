@@ -311,6 +311,27 @@
       from { filter:brightness(1); transform:scale(1); }
       to { filter:brightness(1.3); transform:scale(1.04); }
     }
+    .slot.rainbow-win {
+      border-color:#fff0a1;
+      background:linear-gradient(135deg,#ff4e9b,#7a63ff,#42d9ff,#79ee78,#ffe35a,#ff795e,#ff4e9b);
+      background-size:300% 300%;
+      box-shadow:0 0 12px #fff3a6,0 0 30px rgba(255,93,188,.92),0 0 48px rgba(76,220,255,.58),inset 0 0 14px rgba(255,255,255,.72);
+      animation:rainbow-win 1.1s linear infinite,win-glow .55s ease-in-out infinite alternate;
+    }
+    .slot.rainbow-win .number {
+      color:#fff;
+      text-shadow:0 1px 0 #b64a00,0 0 5px #fff,0 0 14px #fff,0 0 22px #ffec82;
+      animation:rainbow-number .6s ease-in-out infinite alternate;
+    }
+    @keyframes rainbow-win {
+      0% { background-position:0% 50%; }
+      50% { background-position:100% 50%; }
+      100% { background-position:0% 50%; }
+    }
+    @keyframes rainbow-number {
+      from { transform:scale(.96); filter:brightness(1); }
+      to { transform:scale(1.09); filter:brightness(1.25); }
+    }
     .flash { animation:flash .28s ease; }
     @keyframes flash { 50% { filter:brightness(1.55); } }
     @media (max-width:700px) {
@@ -1047,9 +1068,14 @@
       rewardTimer=setTimeout(()=>{
         hint.textContent=defaultHint;
         hint.classList.remove('reward');
-        slots.forEach(slot=>slot.parentElement.classList.remove('winning'));
+        slots.forEach(slot=>slot.parentElement.classList.remove('winning','rainbow-win'));
       },3600);
-      winClunk();
+      if(reward>100) {
+        slots.forEach(slot=>slot.parentElement.classList.add('rainbow-win'));
+        rainbowWinFanfare();
+      } else {
+        winClunk();
+      }
     }
 
     function awardForMatch(run) {
@@ -1147,6 +1173,70 @@
       sparkleGain.gain.exponentialRampToValueAtTime(.0001,now+.30);
       sparkle.connect(highpass).connect(sparkleGain).connect(getSfxGain());
       sparkle.start(now+.08);
+    }
+
+    function rainbowWinFanfare() {
+      const ctx=getAudioContext();
+      const now=ctx.currentTime;
+      const frequencies=[130.81,196,261.63,329.63,392,523.25,659.25];
+
+      frequencies.forEach((frequency,index)=>{
+        const delay=index<3?0:index*.035;
+        const osc=ctx.createOscillator();
+        const overtone=ctx.createOscillator();
+        const gain=ctx.createGain();
+        const overtoneGain=ctx.createGain();
+
+        osc.type=index<3?'sawtooth':'square';
+        osc.frequency.setValueAtTime(frequency,now+delay);
+        if(index>=3) osc.detune.setValueAtTime(index%2?-8:8,now+delay);
+        overtone.type='triangle';
+        overtone.frequency.setValueAtTime(frequency*2,now+delay);
+
+        gain.gain.setValueAtTime(.0001,now+delay);
+        gain.gain.exponentialRampToValueAtTime(index<3?.055:.095,now+delay+.025);
+        gain.gain.exponentialRampToValueAtTime(.0001,now+delay+.82);
+        overtoneGain.gain.setValueAtTime(.0001,now+delay);
+        overtoneGain.gain.exponentialRampToValueAtTime(.04,now+delay+.04);
+        overtoneGain.gain.exponentialRampToValueAtTime(.0001,now+delay+.62);
+
+        osc.connect(gain).connect(getSfxGain());
+        overtone.connect(overtoneGain).connect(getSfxGain());
+        osc.start(now+delay);
+        overtone.start(now+delay);
+        osc.stop(now+delay+.84);
+        overtone.stop(now+delay+.64);
+      });
+
+      [783.99,987.77,1318.51].forEach((frequency,index)=>{
+        const osc=ctx.createOscillator();
+        const gain=ctx.createGain();
+        const delay=.34+index*.09;
+        osc.type='sine';
+        osc.frequency.setValueAtTime(frequency,now+delay);
+        osc.frequency.exponentialRampToValueAtTime(frequency*1.5,now+delay+.35);
+        gain.gain.setValueAtTime(.0001,now+delay);
+        gain.gain.exponentialRampToValueAtTime(.07,now+delay+.025);
+        gain.gain.exponentialRampToValueAtTime(.0001,now+delay+.55);
+        osc.connect(gain).connect(getSfxGain());
+        osc.start(now+delay);
+        osc.stop(now+delay+.57);
+      });
+
+      const blastBuffer=ctx.createBuffer(1,ctx.sampleRate*.38,ctx.sampleRate);
+      const blastData=blastBuffer.getChannelData(0);
+      for(let i=0;i<blastData.length;i++) blastData[i]=(Math.random()*2-1)*(1-i/blastData.length);
+      const blast=ctx.createBufferSource();
+      const filter=ctx.createBiquadFilter();
+      const blastGain=ctx.createGain();
+      blast.buffer=blastBuffer;
+      filter.type='bandpass';
+      filter.frequency.value=1800;
+      filter.Q.value=.7;
+      blastGain.gain.setValueAtTime(.14,now+.08);
+      blastGain.gain.exponentialRampToValueAtTime(.0001,now+.42);
+      blast.connect(filter).connect(blastGain).connect(getSfxGain());
+      blast.start(now+.08);
     }
 
     function reelTick(pitch=400) {

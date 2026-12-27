@@ -446,6 +446,15 @@
         <div class="upgrade-info" id="lucky-charm-info">Każdy zakup zwiększa szansę na liczbę dwucyfrową o 2 punkty procentowe. Cena podwaja się po każdym zakupie, a maksymalna szansa wynosi 50%.</div>
         <div class="shop-message" id="lucky-charm-chance"></div>
       </div>
+      <div class="upgrade">
+        <div class="upgrade-name">CLOVER CHANCE</div>
+        <div class="upgrade-actions">
+          <button class="buy-btn" id="buy-clover-chance">KUP — 50 MONET</button>
+          <button class="info-btn" id="info-clover-chance">INFO</button>
+        </div>
+        <div class="upgrade-info" id="clover-chance-info">Zwiększa szansę na pojawienie się koniczyny: 1/1000, 1/900, 1/800, 1/700, 1/600, 1/500.</div>
+        <div class="shop-message" id="clover-chance-level"></div>
+      </div>
       <div class="shop-message" id="shop-message"></div>
     </aside>
     <div class="reward-toast" id="reward-toast"></div>
@@ -504,6 +513,18 @@
     let luckyCharmUpgrades=Number.isInteger(progress.luckyCharmUpgrades)
       ? Math.max(0,Math.min(LUCKY_CHARM_MAX_PURCHASES,progress.luckyCharmUpgrades))
       : 0;
+    const CLOVER_CHANCE_LEVELS=[
+      {cost:0,denominator:1000},
+      {cost:50,denominator:900},
+      {cost:200,denominator:800},
+      {cost:500,denominator:700},
+      {cost:800,denominator:600},
+      {cost:1500,denominator:500}
+    ];
+    let cloverChanceLevel=Number.isInteger(progress.cloverChanceLevel)
+      ? Math.max(0,Math.min(CLOVER_CHANCE_LEVELS.length-1,progress.cloverChanceLevel))
+      : 0;
+    const cloverChanceDenominator=()=>CLOVER_CHANCE_LEVELS[cloverChanceLevel].denominator;
     const ACHIEVEMENTS=[
       {threshold:50,reward:50},
       {threshold:500,reward:100},
@@ -924,6 +945,17 @@
         luckyCharmButton.disabled=false;
         luckyCharmButton.textContent=`KUP — ${luckyCharmCost()} MONET`;
       }
+
+      const cloverChanceButton=document.getElementById('buy-clover-chance');
+      const cloverChanceText=document.getElementById('clover-chance-level');
+      cloverChanceText.textContent=`Poziom ${cloverChanceLevel}/${CLOVER_CHANCE_LEVELS.length-1} — szansa: 1/${cloverChanceDenominator()}`;
+      if(cloverChanceLevel>=CLOVER_CHANCE_LEVELS.length-1) {
+        cloverChanceButton.disabled=true;
+        cloverChanceButton.textContent='MAKSYMALNA SZANSA';
+      } else {
+        cloverChanceButton.disabled=false;
+        cloverChanceButton.textContent=`KUP — ${CLOVER_CHANCE_LEVELS[cloverChanceLevel+1].cost} MONET`;
+      }
     }
 
     shopToggle.addEventListener('click',()=>{
@@ -945,6 +977,9 @@
 
     document.getElementById('info-lucky-charm').addEventListener('click',()=>{
       document.getElementById('lucky-charm-info').classList.toggle('show');
+    });
+    document.getElementById('info-clover-chance').addEventListener('click',()=>{
+      document.getElementById('clover-chance-info').classList.toggle('show');
     });
 
     function updatePotionShop() {
@@ -1034,7 +1069,7 @@
     }
 
     setInterval(()=>{
-      if(Math.random()<1/1000) spawnClover();
+      if(Math.random()<1/cloverChanceDenominator()) spawnClover();
     },1000);
 
     luckyCharmButton.addEventListener('click',()=>{
@@ -1048,7 +1083,23 @@
       luckyCharmUpgrades++;
       coinCount.textContent=coins;
       shopMessage.textContent=`Lucky Charm kupiony! Szansa na liczbę dwucyfrową wzrosła o 2%.`;
-      saveProgress({luckyCharmUpgrades});
+      saveProgress({coins,luckyCharmUpgrades});
+      updateShop();
+    });
+
+    const cloverChanceButton=document.getElementById('buy-clover-chance');
+    cloverChanceButton.addEventListener('click',()=>{
+      if(cloverChanceLevel>=CLOVER_CHANCE_LEVELS.length-1) return;
+      const nextLevel=CLOVER_CHANCE_LEVELS[cloverChanceLevel+1];
+      if(coins<nextLevel.cost) {
+        shopMessage.textContent=`Potrzebujesz jeszcze co najmniej ${nextLevel.cost-coins} monet na Clover Chance.`;
+        return;
+      }
+      coins-=nextLevel.cost;
+      cloverChanceLevel++;
+      coinCount.textContent=coins;
+      shopMessage.textContent=`Clover Chance ulepszony do poziomu ${cloverChanceLevel}! Szansa to teraz 1/${cloverChanceDenominator()}.`;
+      saveProgress({coins,cloverChanceLevel});
       updateShop();
     });
 

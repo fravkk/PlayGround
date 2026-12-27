@@ -26,6 +26,16 @@
       font-size:clamp(11px,1.3vw,14px); font-weight:800; letter-spacing:.06em;
       text-shadow:0 2px 6px #000; white-space:nowrap;
     }
+    .auto-roll-toggle {
+      position:absolute; left:50%; top:calc(5.5% + clamp(58px,7.5vw,92px)); transform:translateX(-50%);
+      z-index:11; min-width:145px; height:34px; border:2px solid #4f4430; border-radius:999px;
+      background:linear-gradient(#2b261c,#17140f); color:#d7c990; font-size:12px; font-weight:900;
+      letter-spacing:.8px; cursor:pointer; box-shadow:0 4px 12px #0009;
+    }
+    .auto-roll-toggle.active {
+      border-color:#86e5ff; color:#dffaff; background:linear-gradient(#1f5d74,#132d38);
+      box-shadow:0 0 16px #69cfe888,0 4px 12px #0009;
+    }
     .machine {
       position:absolute; left:50%; top:53%; transform:translate(-50%,-50%);
       width:min(74vw,760px); height:min(67vh,560px);
@@ -402,6 +412,7 @@
   <main class="game">
     <h1 class="title">RNG MACHINE</h1>
     <div class="title-roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
+    <button class="auto-roll-toggle" id="auto-roll-toggle" type="button" aria-pressed="false">AUTOROLL: OFF</button>
     <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
     <button class="music-settings-toggle" id="music-settings-toggle" aria-label="Ustawienia muzyki" aria-expanded="false" title="Ustawienia muzyki">⚙</button>
     <aside class="music-settings-panel" id="music-settings-panel" aria-label="Ustawienia muzyki">
@@ -536,6 +547,7 @@
       : {};
     let cloverCaught=Number.isSafeInteger(progress.cloverCaught) && progress.cloverCaught>=0 ? progress.cloverCaught : 0;
     let luckySixCaught=Number.isSafeInteger(progress.luckySixCaught) && progress.luckySixCaught>=0 ? progress.luckySixCaught : 0;
+    let autoRollEnabled=progress.autoRollEnabled===true;
     const cloverAchievementClaimed=()=>claimedAchievements.clover===true;
     const luckySixAchievementClaimed=()=>claimedAchievements.luckySix===true;
     const doubleDigitChance=()=>Math.min(CLOVER_MAX_CHANCE,LUCKY_CHARM_BASE_CHANCE+luckyCharmUpgrades*LUCKY_CHARM_INCREASE+(cloverUntil>Date.now()?CLOVER_INCREASE:0));
@@ -1548,8 +1560,26 @@
         }
       },100);
     }
+
+    const autoRollButton=document.getElementById('auto-roll-toggle');
+    function updateAutoRollButton() {
+      autoRollButton.classList.toggle('active',autoRollEnabled);
+      autoRollButton.setAttribute('aria-pressed',String(autoRollEnabled));
+      autoRollButton.textContent=`AUTOROLL: ${autoRollEnabled?'ON':'OFF'}`;
+    }
+    autoRollButton.addEventListener('click',()=>{
+      autoRollEnabled=!autoRollEnabled;
+      updateAutoRollButton();
+      saveProgress({autoRollEnabled});
+    });
+    updateAutoRollButton();
+
+    setInterval(()=>{
+      if(autoRollEnabled) roll();
+    },250);
+
     lever.addEventListener('click',roll);
-    window.addEventListener('keydown',e=>{ if(e.code==='Space'||e.code==='Enter') {e.prevent; roll();} });
+    window.addEventListener('keydown',e=>{ if((e.code==='Space'||e.code==='Enter') && e.target===document.body) {e.preventDefault(); roll();} });
   </script>
 </body>
 </html>

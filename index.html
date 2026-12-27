@@ -335,19 +335,21 @@
       }
     }
 
-    function digitOf(value) {
-      return String(value).slice(-1);
-    }
-
     function findMatchingRun(values) {
-      let best=null;
+      const groups=new Map();
       values.forEach((value,index)=>{
-        if(!value) return;
-        const digit=digitOf(value);
-        let end=index;
-        while(end<values.length && digitOf(values[end])===digit) end++;
-        const length=end-index;
-        if(length>=3 && (!best || length>best.length)) best={digit,length,start:index};
+        for(const digit of String(value)) {
+          if(!/\d/.test(digit)) continue;
+          if(!groups.has(digit)) groups.set(digit,[]);
+          groups.get(digit).push(index);
+        }
+      });
+
+      let best=null;
+      groups.forEach((indices,digit)=>{
+        if(indices.length>=3 && (!best || indices.length>best.length)) {
+          best={digit,length:indices.length,indices};
+        }
       });
       return best;
     }
@@ -431,10 +433,10 @@
       }
 
       if(run) {
-        for(let i=run.start;i<run.start+run.length;i++) highlightIndices.add(i);
-        const rewards={3:5,4:30,5:330,6:1000};
-        const reward=rewards[run.length];
-        if(reward) bonuses.push({message:`${run.length} x cyfra ${run.digit} obok siebie`,reward});
+        run.indices.forEach(i=>highlightIndices.add(i));
+        const rewards={3:5,4:30,5:45,6:100,7:300,8:700,9:2500,10:10000};
+        const reward=rewards[Math.min(run.length,10)];
+        if(reward) bonuses.push({message:`${run.length} razy cyfra ${run.digit} (w dowolnej kolejności)`,reward});
       }
 
       if(total<=20 || total>500) {

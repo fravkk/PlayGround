@@ -199,7 +199,8 @@
           <button class="buy-btn" id="buy-turbo">KUP — 5 MONET</button>
           <button class="info-btn" id="info-turbo">INFO</button>
         </div>
-        <div class="upgrade-info" id="turbo-info">Skraca czas przewijania liczb o 0,1 sekundy. Ulepszenie jednorazowe i trwa po wyjściu z gry.</div>
+        <div class="upgrade-info" id="turbo-info">Każdy zakup skraca losowanie o 0,1 sekundy. Można kupić maksymalnie 5 poziomów.</div>
+        <div class="shop-message" id="turbo-level"></div>
       </div>
       <div class="upgrade">
         <div class="upgrade-name">LUCKY CHARM</div>
@@ -255,7 +256,10 @@
 
     const progress=loadProgress();
     let coins=Number.isFinite(progress.coins) && progress.coins>=0 ? progress.coins : 0;
-    let turboOwned=progress.turboOwned===true;
+    const FASTER_ROLL_COSTS=[5,100,300,600,1000];
+    let fasterRollLevel=Number.isInteger(progress.fasterRollLevel)
+      ? Math.max(0,Math.min(FASTER_ROLL_COSTS.length,progress.fasterRollLevel))
+      : progress.turboOwned===true ? 1 : 0;
     const LUCKY_CHARM_BASE_CHANCE=.33;
     const LUCKY_CHARM_INCREASE=.02;
     const LUCKY_CHARM_MAX_CHANCE=.50;
@@ -266,7 +270,7 @@
       : 0;
     const doubleDigitChance=()=>Math.min(LUCKY_CHARM_MAX_CHANCE,LUCKY_CHARM_BASE_CHANCE+luckyCharmUpgrades*LUCKY_CHARM_INCREASE);
     const luckyCharmCost=()=>LUCKY_CHARM_BASE_COST*Math.pow(2,luckyCharmUpgrades);
-    let rollDuration=turboOwned?1600:1700;
+    let rollDuration=1700-fasterRollLevel*100;
     let audioContext=null;
     const hint=document.querySelector('.hint');
     const defaultHint=hint.textContent;
@@ -310,14 +314,20 @@
     const shop=document.getElementById('shop');
     const shopToggle=document.getElementById('shop-toggle');
     const turboButton=document.getElementById('buy-turbo');
+    const turboLevel=document.getElementById('turbo-level');
     const luckyCharmButton=document.getElementById('buy-lucky-charm');
     const luckyCharmChance=document.getElementById('lucky-charm-chance');
     const shopMessage=document.getElementById('shop-message');
 
     function updateShop() {
-      if(turboOwned) {
+      if(fasterRollLevel>=FASTER_ROLL_COSTS.length) {
         turboButton.disabled=true;
-        turboButton.textContent='KUPIONE';
+        turboButton.textContent='MAKSYMALNY POZIOM';
+        turboLevel.textContent=`Poziom ${fasterRollLevel}/5 — czas losowania: ${rollDuration/1000}s`;
+      } else {
+        turboButton.disabled=false;
+        turboButton.textContent=`KUP — ${FASTER_ROLL_COSTS[fasterRollLevel]} MONET`;
+        turboLevel.textContent=`Poziom ${fasterRollLevel}/5 — czas losowania: ${rollDuration/1000}s`;
       }
       luckyCharmChance.textContent=`Szansa na liczbę dwucyfrową: ${Math.round(doubleDigitChance()*100)}%`;
       if(luckyCharmUpgrades>=LUCKY_CHARM_MAX_PURCHASES) {
@@ -358,17 +368,18 @@
     });
 
     turboButton.addEventListener('click',()=>{
-      if(turboOwned) return;
-      if(coins<5) {
-        shopMessage.textContent='Potrzebujesz jeszcze co najmniej 5 monet.';
+      if(fasterRollLevel>=FASTER_ROLL_COSTS.length) return;
+      const cost=FASTER_ROLL_COSTS[fasterRollLevel];
+      if(coins<cost) {
+        shopMessage.textContent=`Potrzebujesz jeszcze co najmniej ${cost} monet.`;
         return;
       }
-      coins-=5;
-      turboOwned=true;
-      rollDuration=1600;
+      coins-=cost;
+      fasterRollLevel++;
+      rollDuration=1700-fasterRollLevel*100;
       coinCount.textContent=coins;
-      shopMessage.textContent='Faster Roll kupiony! Losowanie jest szybsze o 0,1 sekundy.';
-      saveProgress({turboOwned:true});
+      shopMessage.textContent=`Faster Roll ulepszony do poziomu ${fasterRollLevel}! Losowanie jest szybsze o kolejne 0,1 sekundy.`;
+      saveProgress({fasterRollLevel,turboOwned:fasterRollLevel>0});
       updateShop();
     });
 

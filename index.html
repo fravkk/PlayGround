@@ -107,16 +107,18 @@
       border:3px solid #ffd96b; box-shadow:0 4px 10px #000,inset 0 0 5px rgba(255,255,255,.5);
     }
     .shop-toggle {
-      position:absolute; right:clamp(16px,3vw,42px); top:clamp(64px,8.5vw,86px);
-      z-index:10; height:38px; padding:0 14px;
-      border:2px solid #77776c; border-radius:7px;
+      position:fixed; right:clamp(16px,3vw,38px); top:clamp(68px,9vh,88px);
+      z-index:30; width:46px; height:46px; padding:0;
+      display:grid; place-items:center;
+      border:2px solid #77776c; border-radius:50%;
       background:linear-gradient(#4a4a4e,#26262a); color:#f0ede3;
-      font:900 12px Arial,sans-serif; letter-spacing:.12em; cursor:pointer;
+      font:900 22px Arial,sans-serif; cursor:pointer;
       box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
     }
-    .shop-toggle:hover { filter:brightness(1.18); }
+    .shop-toggle:hover { filter:brightness(1.18); transform:scale(1.05); }
+    .shop-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
     .shop {
-      position:absolute; right:clamp(16px,3vw,42px); top:clamp(108px,13vw,132px);
+      position:fixed; right:clamp(16px,3vw,38px); top:clamp(122px,16vh,146px);
       z-index:25; width:min(280px,calc(100vw - 32px));
       border:3px solid #68686d; border-radius:10px;
       background:linear-gradient(145deg,#29292d,#151518);
@@ -156,6 +158,17 @@
       position:absolute; left:50%; bottom:3%; transform:translateX(-50%); white-space:nowrap;
       color:#777; font-family:Arial,sans-serif; font-size:12px; letter-spacing:.18em; text-transform:uppercase;
     }
+    .slot.winning {
+      border-color:#ffe27a;
+      background:linear-gradient(110deg,#b88620,#fff0a1 18%,#f4cf55 55%,#9d6810);
+      box-shadow:0 0 10px #ffd54f,0 0 24px rgba(255,205,65,.9),inset 0 0 12px #fff3b0;
+      animation:win-glow .8s ease-in-out infinite alternate;
+    }
+    .slot.winning .number { color:#4a2a00; text-shadow:0 0 8px #fff4a8; }
+    @keyframes win-glow {
+      from { filter:brightness(1); transform:scale(1); }
+      to { filter:brightness(1.3); transform:scale(1.04); }
+    }
     .flash { animation:flash .28s ease; }
     @keyframes flash { 50% { filter:brightness(1.55); } }
     @media (max-width:700px) {
@@ -166,13 +179,18 @@
       .title { top:8%; }
       .hint { bottom:5%; }
     }
+    @media (max-height:500px) {
+      .machine { top:60%; height:min(46vh,300px); }
+      .shop-toggle { top:54px; }
+      .shop { top:108px; }
+    }
   </style>
 </head>
 <body>
   <main class="game">
     <h1 class="title">RNG MACHINE</h1>
     <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
-    <button class="shop-toggle" id="shop-toggle" aria-expanded="false">UPGRADE SHOP</button>
+    <button class="shop-toggle" id="shop-toggle" aria-label="Otwórz sklep ulepszeń" aria-expanded="false" title="Sklep ulepszeń">🛒</button>
     <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
       <h2>UPGRADE SHOP</h2>
       <div class="upgrade">
@@ -334,7 +352,11 @@
     }
 
     function awardForMatch(run) {
+      slots.forEach(slot=>slot.parentElement.classList.remove('winning'));
       if(!run) return;
+      for(let i=run.start;i<run.start+run.length;i++) {
+        slots[i].parentElement.classList.add('winning');
+      }
       const rewards={3:5,4:30,5:330,6:1000};
       const reward=rewards[run.length];
       if(!reward) return;

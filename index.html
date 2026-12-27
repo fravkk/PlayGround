@@ -134,18 +134,32 @@
       to { filter:brightness(1.35); box-shadow:0 0 16px #ffe17c,0 0 32px rgba(255,205,65,.9),0 5px 10px #000; }
     }
     .achievement-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
-    .music-toggle {
+    .music-settings-toggle {
       position:fixed; left:clamp(16px,3vw,38px); top:clamp(14px,3vw,34px);
-      z-index:30; height:46px; min-width:46px; padding:0 13px;
+      z-index:35; width:42px; height:42px; padding:0;
       display:grid; place-items:center;
-      border:2px solid #77776c; border-radius:23px;
+      border:2px solid #77776c; border-radius:50%;
       background:linear-gradient(#4a4a4e,#26262a); color:#f5d36a;
-      font:900 13px Arial,sans-serif; cursor:pointer;
+      font:900 22px Arial,sans-serif; cursor:pointer;
       box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
     }
-    .music-toggle:hover { filter:brightness(1.18); }
-    .music-toggle.playing { border-color:#86dcf5; color:#effcff; box-shadow:0 0 12px rgba(134,220,245,.55),0 5px 10px #000; }
-    .music-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
+    .music-settings-toggle:hover { filter:brightness(1.18); transform:rotate(25deg); }
+    .music-settings-toggle.playing { border-color:#86dcf5; color:#effcff; box-shadow:0 0 12px rgba(134,220,245,.55),0 5px 10px #000; }
+    .music-settings-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
+    .music-settings-panel {
+      position:fixed; left:clamp(16px,3vw,38px); top:clamp(66px,9vh,86px);
+      z-index:34; width:min(270px,calc(100vw - 32px));
+      border:3px solid #68686d; border-radius:10px;
+      background:linear-gradient(145deg,#29292d,#151518);
+      box-shadow:0 16px 35px #000,inset 0 0 18px rgba(255,255,255,.04);
+      padding:14px; opacity:0; transform:translateY(-8px); pointer-events:none;
+      transition:opacity .18s,transform .18s; font-family:Arial,sans-serif;
+    }
+    .music-settings-panel.open { opacity:1; transform:translateY(0); pointer-events:auto; }
+    .music-settings-panel h2 { margin:0 0 10px; color:#f0ede3; font-size:15px; letter-spacing:.1em; }
+    .music-setting { display:flex; align-items:center; gap:10px; color:#ddd; font-size:13px; font-weight:700; cursor:pointer; }
+    .music-setting input { width:18px; height:18px; accent-color:#86dcf5; cursor:pointer; }
+    .music-settings-status { margin-top:8px; color:#aaa; font-size:11px; }
     .achievement-panel {
       position:fixed; left:clamp(16px,3vw,38px); top:clamp(122px,16vh,146px);
       z-index:25; width:min(280px,calc(100vw - 32px)); max-height:calc(100vh - 160px); overflow:auto;
@@ -320,7 +334,12 @@
     <h1 class="title">RNG MACHINE</h1>
     <div class="title-roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
     <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
-    <button class="music-toggle" id="music-toggle" aria-label="Włącz muzykę" aria-pressed="false" title="Muzyka">MUZYKA: OFF</button>
+    <button class="music-settings-toggle" id="music-settings-toggle" aria-label="Ustawienia muzyki" aria-expanded="false" title="Ustawienia muzyki">⚙</button>
+    <aside class="music-settings-panel" id="music-settings-panel" aria-label="Ustawienia muzyki">
+      <h2>USTAWIENIA MUZYKI</h2>
+      <label class="music-setting"><input type="checkbox" id="music-enabled"> Włącz muzykę w grze</label>
+      <div class="music-settings-status" id="music-settings-status">Muzyka uruchomi się po pierwszej interakcji.</div>
+    </aside>
     <button class="achievement-toggle" id="achievement-toggle" aria-label="Otwórz osiągnięcia" aria-expanded="false" title="Osiągnięcia">🏆</button>
     <aside class="achievement-panel" id="achievement-panel" aria-label="Osiągnięcia">
       <h2>OSIĄGNIĘCIA</h2>
@@ -439,7 +458,12 @@
     let musicTimer=null;
     let musicStep=0;
     let musicPlaying=false;
+    let musicEnabled=progress.musicEnabled!==false;
     let musicGain=null;
+    let musicNoiseBuffer=null;
+    let melodyNote=0;
+    let melodyDirection=1;
+    let musicChordOffset=0;
     const hint=document.querySelector('.hint');
     const defaultHint=hint.textContent;
 
@@ -451,58 +475,128 @@
       return audioContext;
     }
 
-    function scheduleMusicNote(ctx,frequency,time,duration=.18,volume=.025) {
+    function scheduleMusicTone(ctx,frequency,time,duration,volume,waveform,cutoff,attack=.02,detune=0) {
       const osc=ctx.createOscillator();
+      const filter=ctx.createBiquadFilter();
       const gain=ctx.createGain();
-      osc.type='triangle';
+      osc.type=waveform;
       osc.frequency.setValueAtTime(frequency,time);
-      gain.gain.setValueAtTime(.001,time);
-      gain.gain.linearRampToValueAtTime(volume,time+.02);
-      gain.gain.exponentialRampToValueAtTime(.001,time+duration);
-      osc.connect(gain).connect(musicGain);
-      osc.start(time); osc.stop(time+duration+.02);
+      osc.detune.setValueAtTime(detune,time);
+      filter.type='lowpass';
+      filter.frequency.setValueAtTime(cutoff,time);
+      gain.gain.setValueAtTime(.0001,time);
+      gain.gain.linearRampToValueAtTime(volume,time+attack);
+      gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+      osc.connect(filter).connect(gain).connect(musicGain);
+      osc.start(time); osc.stop(time+duration+.03);
     }
 
-    function startMusic() {
+    function scheduleMusicNote(ctx,frequency,time,duration=.18,volume=.025,instrument='pluck') {
+      const voices={
+        piano:['triangle',4200,.012], marimba:['sine',2600,.004],
+        bass:['triangle',700,.025], pad:['sawtooth',1200,.22],
+        pluck:['square',1800,.006], bell:['sine',6000,.003]
+      };
+      const [waveform,cutoff,attack]=voices[instrument]||voices.pluck;
+      scheduleMusicTone(ctx,frequency,time,duration,volume,waveform,cutoff,attack,instrument==='pad'?-7:0);
+      if(instrument==='piano') scheduleMusicTone(ctx,frequency*2,time,duration*.55,volume*.24,'sine',5200,.003,2);
+      if(instrument==='marimba') scheduleMusicTone(ctx,frequency*3,time,duration*.35,volume*.16,'sine',5000,.002,-3);
+      if(instrument==='bell') scheduleMusicTone(ctx,frequency*2.01,time,duration*.7,volume*.28,'sine',7000,.002,4);
+    }
+
+    function scheduleMusicNoise(ctx,time,duration,volume,cutoff) {
+      if(!musicNoiseBuffer) {
+        musicNoiseBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+        const data=musicNoiseBuffer.getChannelData(0);
+        for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+      }
+      const source=ctx.createBufferSource();
+      const filter=ctx.createBiquadFilter();
+      const gain=ctx.createGain();
+      source.buffer=musicNoiseBuffer;
+      filter.type='highpass'; filter.frequency.setValueAtTime(cutoff,time);
+      gain.gain.setValueAtTime(volume,time);
+      gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+      source.connect(filter).connect(gain).connect(musicGain);
+      source.start(time); source.stop(time+duration);
+    }
+
+    function scheduleKick(ctx,time) {
+      const osc=ctx.createOscillator();
+      const gain=ctx.createGain();
+      osc.type='sine';
+      osc.frequency.setValueAtTime(125,time);
+      osc.frequency.exponentialRampToValueAtTime(42,time+.13);
+      gain.gain.setValueAtTime(.22,time);
+      gain.gain.exponentialRampToValueAtTime(.0001,time+.16);
+      osc.connect(gain).connect(musicGain);
+      osc.start(time); osc.stop(time+.17);
+    }
+
+    function startMusic(save=true) {
       if(musicPlaying) return;
       const ctx=getAudioContext();
       musicPlaying=true;
+      musicEnabled=true;
       musicGain=musicGain||ctx.createGain();
-      musicGain.gain.setTargetAtTime(.55,ctx.currentTime,.08);
+      musicGain.gain.setTargetAtTime(.48,ctx.currentTime,.08);
       if(!musicGain._connected) {
         musicGain.connect(ctx.destination);
         musicGain._connected=true;
       }
-      const melody=[261.63,329.63,392,329.63,293.66,349.23,440,349.23,246.94,293.66,392,293.66,220,261.63,329.63,261.63];
+      const scale=[0,2,4,5,7,9,11,12,14,16,17,19];
+      const chordRoots=[0,9,5,7,4,0,2,7];
+      const chordTones=[[0,4,7],[0,3,7],[0,4,7],[0,4,7],[0,3,7],[0,4,7],[0,3,7],[0,4,7]];
+      let currentChord=-1;
+      let currentRoot=0;
+      let currentTones=chordTones[0];
       const tick=()=>{
         if(!musicPlaying) return;
-        const now=ctx.currentTime;
-        const frequency=melody[musicStep%melody.length];
-        scheduleMusicNote(ctx,frequency,now,.24,.018);
-        if(musicStep%4===0) scheduleMusicNote(ctx,frequency/2,now+.01,.38,.012);
+        const now=ctx.currentTime+.015;
+        const step=musicStep%16;
+        const bar=Math.floor(musicStep/16);
+        const progressionBar=bar%8;
+        if(step===0) {
+          if(progressionBar===0 && bar>0) musicChordOffset=Math.floor(Math.random()*3)*2;
+          currentChord=progressionBar;
+          currentRoot=chordRoots[currentChord]+musicChordOffset;
+          currentTones=chordTones[currentChord];
+          for(const tone of currentTones) scheduleMusicNote(ctx,130.81*Math.pow(2,(48+currentRoot+tone-48)/12),now,2.25,.009,'pad');
+          melodyDirection=Math.random()<.5?-1:1;
+        }
+        if(step%4===0) {
+          scheduleMusicNote(ctx,130.81*Math.pow(2,(36+currentRoot)/12),now,.42,.045,'bass');
+          if(step===0 || step===8) scheduleKick(ctx,now);
+          else if(Math.random()<.34) scheduleMusicNote(ctx,130.81*Math.pow(2,(48+currentRoot+currentTones[1])/12),now,.2,.018,'marimba');
+        }
+        if(step===4 || step===12) scheduleMusicNoise(ctx,now,.16,.055,900);
+        if(step%2===0) scheduleMusicNoise(ctx,now,.045,step%4===0?.016:.009,6500);
+        if(step%2===0 || Math.random()<.38) {
+          if(Math.random()<.2) melodyDirection=Math.random()<.5?-1:1;
+          melodyNote=Math.max(0,Math.min(scale.length-1,melodyNote+melodyDirection*(Math.random()<.72?1:2)));
+          const pitch=60+currentRoot+scale[melodyNote];
+          const frequency=130.81*Math.pow(2,(pitch-48)/12);
+          const instrument=step%4===0?'piano':Math.random()<.22?'bell':'pluck';
+          scheduleMusicNote(ctx,frequency,now,.16+Math.random()*.16,instrument==='bell'?.018:.025,instrument);
+        }
+        if(step===7 && Math.random()<.45) {
+          const sparkle=60+currentRoot+scale[Math.floor(Math.random()*scale.length)];
+          scheduleMusicNote(ctx,130.81*Math.pow(2,(sparkle-48)/12),now,.55,.012,'bell');
+        }
         musicStep++;
       };
       tick();
-      musicTimer=setInterval(tick,280);
-      const button=document.getElementById('music-toggle');
-      button.textContent='MUZYKA: ON';
-      button.classList.add('playing');
-      button.setAttribute('aria-pressed','true');
-      button.setAttribute('aria-label','Wyłącz muzykę');
-      saveProgress({musicEnabled:true});
+      musicTimer=setInterval(tick,150);
+      updateMusicSettingsUi();
+      if(save) saveProgress({musicEnabled:true});
     }
 
     function stopMusic(save=true) {
       musicPlaying=false;
+      musicEnabled=false;
       if(musicTimer) { clearInterval(musicTimer); musicTimer=null; }
       if(musicGain && audioContext) musicGain.gain.setTargetAtTime(.001,audioContext.currentTime,.05);
-      const button=document.getElementById('music-toggle');
-      if(button) {
-        button.textContent='MUZYKA: OFF';
-        button.classList.remove('playing');
-        button.setAttribute('aria-pressed','false');
-        button.setAttribute('aria-label','Włącz muzykę');
-      }
+      updateMusicSettingsUi();
       if(save) saveProgress({musicEnabled:false});
     }
 
@@ -549,18 +643,36 @@
     const achievementPanel=document.getElementById('achievement-panel');
     const achievementToggle=document.getElementById('achievement-toggle');
     const achievementList=document.getElementById('achievement-list');
-    const musicToggle=document.getElementById('music-toggle');
+    const musicSettingsToggle=document.getElementById('music-settings-toggle');
+    const musicSettingsPanel=document.getElementById('music-settings-panel');
+    const musicEnabledCheckbox=document.getElementById('music-enabled');
+    const musicSettingsStatus=document.getElementById('music-settings-status');
 
-    musicToggle.addEventListener('click',()=>{
-      if(musicPlaying) stopMusic();
-      else startMusic();
-    });
-
-    if(progress.musicEnabled===true) {
-      document.addEventListener('pointerdown',()=>{
-        if(!musicPlaying) startMusic();
-      },{once:true});
+    function updateMusicSettingsUi() {
+      musicEnabledCheckbox.checked=musicEnabled;
+      musicSettingsToggle.classList.toggle('playing',musicPlaying);
+      musicSettingsStatus.textContent=musicPlaying
+        ? 'Muzyka jest włączona.'
+        : musicEnabled ? 'Muzyka uruchomi się po pierwszej interakcji.' : 'Muzyka jest wyłączona.';
     }
+
+    musicSettingsToggle.addEventListener('click',()=>{
+      const open=!musicSettingsPanel.classList.contains('open');
+      musicSettingsPanel.classList.toggle('open',open);
+      musicSettingsToggle.setAttribute('aria-expanded',String(open));
+    });
+    musicEnabledCheckbox.addEventListener('change',()=>{
+      if(musicEnabledCheckbox.checked) startMusic();
+      else stopMusic();
+    });
+    document.addEventListener('click',event=>{
+      if(musicEnabled && !musicPlaying) startMusic(false);
+      if(!musicSettingsPanel.contains(event.target) && !musicSettingsToggle.contains(event.target)) {
+        musicSettingsPanel.classList.remove('open');
+        musicSettingsToggle.setAttribute('aria-expanded','false');
+      }
+    });
+    updateMusicSettingsUi();
 
     function updateAchievements() {
       achievementList.innerHTML='';

@@ -501,7 +501,7 @@
           <button class="buy-btn" id="buy-jackpot-chance">KUP — 75 ROLLI: 5 MONET</button>
           <button class="info-btn" id="info-jackpot-chance">INFO</button>
         </div>
-        <div class="upgrade-info" id="jackpot-chance-info">Co każde 75 rolli zwiększa szansę o 5%. Po losowaniu każda liczba od drugiej ma osobną szansę zamienić się w pierwszą liczbę.</div>
+        <div class="upgrade-info" id="jackpot-chance-info">Pierwsze odblokowanie kosztuje 1000 monet i jest trwałe. Następnie co każde 75 rolli można kupić za 5 monet kolejne +5% szansy. Każda liczba od drugiej ma osobną szansę zamienić się w pierwszą liczbę.</div>
         <div class="shop-message" id="jackpot-chance-level"></div>
       </div>
       <div class="shop-message" id="shop-message"></div>
@@ -589,9 +589,11 @@
     let luckySixCaught=Number.isSafeInteger(progress.luckySixCaught) && progress.luckySixCaught>=0 ? progress.luckySixCaught : 0;
     let autoRollEnabled=progress.autoRollEnabled===true;
     let doubleCoinsUntil=Number.isSafeInteger(progress.doubleCoinsUntil) ? progress.doubleCoinsUntil : 0;
+    let jackpotChanceUnlocked=progress.jackpotChanceUnlocked===true;
     let jackpotChanceLevel=Number.isInteger(progress.jackpotChanceLevel)
       ? Math.max(0,progress.jackpotChanceLevel)
       : 0;
+    const JACKPOT_CHANCE_UNLOCK_COST=1000;
     const JACKPOT_CHANCE_STEP=5;
     const JACKPOT_CHANCE_ROLL_INTERVAL=75;
     let bestRoll=progress.bestRoll && typeof progress.bestRoll==='object'
@@ -1055,11 +1057,18 @@
       const jackpotChanceButton=document.getElementById('buy-jackpot-chance');
       const jackpotChanceMilestone=Math.floor(totalRolls/JACKPOT_CHANCE_ROLL_INTERVAL);
       const currentChance=Math.min(100,jackpotChanceLevel*JACKPOT_CHANCE_STEP);
-      jackpotChanceText.textContent=`Poziom ${jackpotChanceLevel} — szansa: ${currentChance}% | rolli do +5%: ${JACKPOT_CHANCE_ROLL_INTERVAL-(totalRolls%JACKPOT_CHANCE_ROLL_INTERVAL)}`;
-      jackpotChanceButton.disabled=jackpotChanceMilestone<=jackpotChanceLevel;
-      jackpotChanceButton.textContent=jackpotChanceMilestone>jackpotChanceLevel
-        ? 'KUP — 5 MONET'
-        : `NASTĘPNY PO ${(jackpotChanceLevel+1)*JACKPOT_CHANCE_ROLL_INTERVAL} ROLLACH`;
+
+      if(!jackpotChanceUnlocked) {
+        jackpotChanceText.textContent=`Zablokowany — odblokuj za ${JACKPOT_CHANCE_UNLOCK_COST} monet`;
+        jackpotChanceButton.disabled=false;
+        jackpotChanceButton.textContent=`ODBLOKUJ — ${JACKPOT_CHANCE_UNLOCK_COST} MONET`;
+      } else {
+        jackpotChanceText.textContent=`Poziom ${jackpotChanceLevel} — szansa: ${currentChance}% | rolli do +5%: ${JACKPOT_CHANCE_ROLL_INTERVAL-(totalRolls%JACKPOT_CHANCE_ROLL_INTERVAL)}`;
+        jackpotChanceButton.disabled=jackpotChanceMilestone<=jackpotChanceLevel;
+        jackpotChanceButton.textContent=jackpotChanceMilestone>jackpotChanceLevel
+          ? 'KUP — 5 MONET'
+          : `NASTĘPNY PO ${(jackpotChanceLevel+1)*JACKPOT_CHANCE_ROLL_INTERVAL} ROLLACH`;
+      }
 
       const bestValues=document.getElementById('best-roll-values');
       const bestReward=document.getElementById('best-roll-reward');
@@ -1247,6 +1256,20 @@
     });
 
     document.getElementById('buy-jackpot-chance').addEventListener('click',()=>{
+      if(!jackpotChanceUnlocked) {
+        if(coins<JACKPOT_CHANCE_UNLOCK_COST) {
+          shopMessage.textContent=`Potrzebujesz jeszcze co najmniej ${JACKPOT_CHANCE_UNLOCK_COST-coins} monet na odblokowanie Jackpot Chance.`;
+          return;
+        }
+        coins-=JACKPOT_CHANCE_UNLOCK_COST;
+        jackpotChanceUnlocked=true;
+        coinCount.textContent=coins;
+        shopMessage.textContent=`Jackpot Chance odblokowany permanentnie!`;
+        saveProgress({coins,jackpotChanceUnlocked,jackpotChanceLevel});
+        updateShop();
+        return;
+      }
+
       const unlockedMilestones=Math.floor(totalRolls/JACKPOT_CHANCE_ROLL_INTERVAL);
       if(jackpotChanceLevel>=unlockedMilestones) return;
       if(coins<5) {
@@ -1724,7 +1747,9 @@
           setTimeout(()=>el.parentElement.classList.remove('flash'),300);
         });
         const finalValues=slots.map(el=>Number(el.textContent));
-        const jackpotChance=Math.min(100,jackpotChanceLevel*JACKPOT_CHANCE_STEP)/100;
+        const jackpotChance=jackpotChanceUnlocked
+          ? Math.min(100,jackpotChanceLevel*JACKPOT_CHANCE_STEP)/100
+          : 0;
         if(jackpotChance>0 && finalValues.length===6) {
           let chanceConverted=false;
           for(let i=1;i<finalValues.length;i++) {

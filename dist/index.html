@@ -36,6 +36,11 @@
       border-color:#86e5ff; color:#dffaff; background:linear-gradient(#1f5d74,#132d38);
       box-shadow:0 0 16px #69cfe888,0 4px 12px #0009;
     }
+    .jackpot-chance-counter {
+      position:absolute; left:50%; bottom:7%; transform:translateX(-50%);
+      color:#8a8270; font-family:Arial,sans-serif; font-size:10px;
+      font-weight:700; letter-spacing:.08em; text-align:center; white-space:nowrap;
+    }
     .machine {
       position:absolute; left:50%; top:53%; transform:translate(-50%,-50%);
       width:min(74vw,760px); height:min(67vh,560px);
@@ -536,6 +541,7 @@
         </button>
       </div>
     </section>
+    <div class="jackpot-chance-counter" id="jackpot-chance-counter">JACKPOT CHANCE ZABLOKOWANY</div>
     <div class="hint">PULL THE LEVER</div>
   </main>
   <script>
@@ -602,6 +608,7 @@
     let jackpotChanceUnlocked=progress.jackpotChanceUnlocked===true;
     const JACKPOT_CHANCE_UNLOCK_COST=1000;
     const JACKPOT_CHANCE_STEP=5;
+    const JACKPOT_CHANCE_CYCLE=75;
     let bestRoll=progress.bestRoll && typeof progress.bestRoll==='object'
       ? {values:Array.isArray(progress.bestRoll.values)?progress.bestRoll.values.slice(0,6).map(Number):[],reward:Number.isSafeInteger(progress.bestRoll.reward)?progress.bestRoll.reward:0}
       : {values:[],reward:0};
@@ -806,8 +813,20 @@
 
     const coinCount=document.getElementById('coin-count');
     const rollCount=document.getElementById('roll-count');
+    const jackpotChanceCounter=document.getElementById('jackpot-chance-counter');
     coinCount.textContent=coins;
     rollCount.textContent=totalRolls;
+
+    function updateJackpotChanceCounter() {
+      if(!jackpotChanceUnlocked) {
+        jackpotChanceCounter.textContent='JACKPOT CHANCE ZABLOKOWANY';
+        return;
+      }
+      const rollsInCycle=totalRolls%JACKPOT_CHANCE_CYCLE;
+      const remaining=rollsInCycle===0?JACKPOT_CHANCE_CYCLE:JACKPOT_CHANCE_CYCLE-rollsInCycle;
+      jackpotChanceCounter.textContent=`JACKPOT CHANCE — ${remaining} rolli do efektu`;
+    }
+    updateJackpotChanceCounter();
     const rewardToast=document.getElementById('reward-toast');
     const shop=document.getElementById('shop');
     const shopToggle=document.getElementById('shop-toggle');
@@ -1281,6 +1300,7 @@
         coinCount.textContent=coins;
         shopMessage.textContent=`Jackpot Chance odblokowany permanentnie!`;
         saveProgress({coins,jackpotChanceUnlocked});
+        updateJackpotChanceCounter();
         updateShop();
         return;
       }
@@ -1456,7 +1476,7 @@
       if(awardedReward>=100) rewardPauseUntil=Date.now()+REWARD_PAUSE_MS;
       const jackpot=awardedReward>=1000;
       const displayDuration=jackpot?7200:3600;
-      const jackpotMessage=jackpot?`★ JACKPOT ★ ${message} ★ JACKPOT ★`:message;
+      const jackpotMessage=jackpot?`★ BIG WIN ★ ${message} ★ BIG WIN ★`:message;
 
       rewardToast.textContent=jackpotMessage.replace(message,displayMessage);
       rewardToast.classList.add('show');
@@ -1730,6 +1750,7 @@
       totalRolls++;
       rollCount.textContent=totalRolls;
       saveProgress({totalRolls,claimedAchievements});
+      updateJackpotChanceCounter();
       updateAchievements();
       nextRollAt=now+5000;
       leverClick();
@@ -1750,8 +1771,11 @@
           setTimeout(()=>el.parentElement.classList.remove('flash'),300);
         });
         const finalValues=slots.map(el=>Number(el.textContent));
-        const jackpotChance=jackpotChanceUnlocked ? JACKPOT_CHANCE_STEP/100 : 0;
+        const jackpotChance=jackpotChanceUnlocked && totalRolls%JACKPOT_CHANCE_CYCLE===0
+          ? JACKPOT_CHANCE_STEP/100
+          : 0;
         let chanceConverted=false;
+        updateJackpotChanceCounter();
         if(jackpotChance>0 && finalValues.length===6) {
           const digitGroups=finalValues.map(value=>String(value).split('').map(Number));
           const targetDigit=Number(String(finalValues[0])[0]);

@@ -1247,6 +1247,14 @@
         bonuses.push({message:'6 liczb jednocyfrowych',reward:5});
       }
 
+      const firstDigit=String(finalValues[0]).slice(-1);
+      const lastDigit=String(finalValues[finalValues.length-1]).slice(-1);
+      if(firstDigit===lastDigit) {
+        highlightIndices.add(0);
+        highlightIndices.add(finalValues.length-1);
+        bonuses.push({message:`pierwsza i ostatnia cyfra ${firstDigit}`,reward:5});
+      }
+
       for(const specialNumber of [67,69]) {
         const count=finalValues.filter(value=>Number(value)===specialNumber).length;
         if(count===0) continue;

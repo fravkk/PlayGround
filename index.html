@@ -134,6 +134,18 @@
       to { filter:brightness(1.35); box-shadow:0 0 16px #ffe17c,0 0 32px rgba(255,205,65,.9),0 5px 10px #000; }
     }
     .achievement-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
+    .music-toggle {
+      position:fixed; left:clamp(16px,3vw,38px); top:clamp(14px,3vw,34px);
+      z-index:30; height:46px; min-width:46px; padding:0 13px;
+      display:grid; place-items:center;
+      border:2px solid #77776c; border-radius:23px;
+      background:linear-gradient(#4a4a4e,#26262a); color:#f5d36a;
+      font:900 13px Arial,sans-serif; cursor:pointer;
+      box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .music-toggle:hover { filter:brightness(1.18); }
+    .music-toggle.playing { border-color:#86dcf5; color:#effcff; box-shadow:0 0 12px rgba(134,220,245,.55),0 5px 10px #000; }
+    .music-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
     .achievement-panel {
       position:fixed; left:clamp(16px,3vw,38px); top:clamp(122px,16vh,146px);
       z-index:25; width:min(280px,calc(100vw - 32px)); max-height:calc(100vh - 160px); overflow:auto;
@@ -308,6 +320,7 @@
     <h1 class="title">RNG MACHINE</h1>
     <div class="title-roll-counter">LOSOWANIA: <span id="roll-count">0</span></div>
     <div class="coins"><span class="coin-icon">$</span><span id="coin-count">0</span></div>
+    <button class="music-toggle" id="music-toggle" aria-label="Włącz muzykę" aria-pressed="false" title="Muzyka">MUZYKA: OFF</button>
     <button class="achievement-toggle" id="achievement-toggle" aria-label="Otwórz osiągnięcia" aria-expanded="false" title="Osiągnięcia">🏆</button>
     <aside class="achievement-panel" id="achievement-panel" aria-label="Osiągnięcia">
       <h2>OSIĄGNIĘCIA</h2>
@@ -423,6 +436,10 @@
     let cloverUntil=Number.isSafeInteger(progress.cloverUntil) ? progress.cloverUntil : 0;
     let rollDuration=1700-fasterRollLevel*100-(rollSpeedUntil>Date.now()?1000:0);
     let audioContext=null;
+    let musicTimer=null;
+    let musicStep=0;
+    let musicPlaying=false;
+    let musicGain=null;
     const hint=document.querySelector('.hint');
     const defaultHint=hint.textContent;
 
@@ -432,6 +449,61 @@
       }
       if(audioContext.state==='suspended') audioContext.resume();
       return audioContext;
+    }
+
+    function scheduleMusicNote(ctx,frequency,time,duration=.18,volume=.025) {
+      const osc=ctx.createOscillator();
+      const gain=ctx.createGain();
+      osc.type='triangle';
+      osc.frequency.setValueAtTime(frequency,time);
+      gain.gain.setValueAtTime(.001,time);
+      gain.gain.linearRampToValueAtTime(volume,time+.02);
+      gain.gain.exponentialRampToValueAtTime(.001,time+duration);
+      osc.connect(gain).connect(musicGain);
+      osc.start(time); osc.stop(time+duration+.02);
+    }
+
+    function startMusic() {
+      if(musicPlaying) return;
+      const ctx=getAudioContext();
+      musicPlaying=true;
+      musicGain=musicGain||ctx.createGain();
+      musicGain.gain.setTargetAtTime(.55,ctx.currentTime,.08);
+      if(!musicGain._connected) {
+        musicGain.connect(ctx.destination);
+        musicGain._connected=true;
+      }
+      const melody=[261.63,329.63,392,329.63,293.66,349.23,440,349.23,246.94,293.66,392,293.66,220,261.63,329.63,261.63];
+      const tick=()=>{
+        if(!musicPlaying) return;
+        const now=ctx.currentTime;
+        const frequency=melody[musicStep%melody.length];
+        scheduleMusicNote(ctx,frequency,now,.24,.018);
+        if(musicStep%4===0) scheduleMusicNote(ctx,frequency/2,now+.01,.38,.012);
+        musicStep++;
+      };
+      tick();
+      musicTimer=setInterval(tick,280);
+      const button=document.getElementById('music-toggle');
+      button.textContent='MUZYKA: ON';
+      button.classList.add('playing');
+      button.setAttribute('aria-pressed','true');
+      button.setAttribute('aria-label','Wyłącz muzykę');
+      saveProgress({musicEnabled:true});
+    }
+
+    function stopMusic(save=true) {
+      musicPlaying=false;
+      if(musicTimer) { clearInterval(musicTimer); musicTimer=null; }
+      if(musicGain && audioContext) musicGain.gain.setTargetAtTime(.001,audioContext.currentTime,.05);
+      const button=document.getElementById('music-toggle');
+      if(button) {
+        button.textContent='MUZYKA: OFF';
+        button.classList.remove('playing');
+        button.setAttribute('aria-pressed','false');
+        button.setAttribute('aria-label','Włącz muzykę');
+      }
+      if(save) saveProgress({musicEnabled:false});
     }
 
     function leverClick() {
@@ -477,6 +549,18 @@
     const achievementPanel=document.getElementById('achievement-panel');
     const achievementToggle=document.getElementById('achievement-toggle');
     const achievementList=document.getElementById('achievement-list');
+    const musicToggle=document.getElementById('music-toggle');
+
+    musicToggle.addEventListener('click',()=>{
+      if(musicPlaying) stopMusic();
+      else startMusic();
+    });
+
+    if(progress.musicEnabled===true) {
+      document.addEventListener('pointerdown',()=>{
+        if(!musicPlaying) startMusic();
+      },{once:true});
+    }
 
     function updateAchievements() {
       achievementList.innerHTML='';

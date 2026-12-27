@@ -514,7 +514,9 @@
       ? {...progress.claimedAchievements}
       : {};
     let cloverCaught=Number.isSafeInteger(progress.cloverCaught) && progress.cloverCaught>=0 ? progress.cloverCaught : 0;
+    let luckySixCaught=Number.isSafeInteger(progress.luckySixCaught) && progress.luckySixCaught>=0 ? progress.luckySixCaught : 0;
     const cloverAchievementClaimed=()=>claimedAchievements.clover===true;
+    const luckySixAchievementClaimed=()=>claimedAchievements.luckySix===true;
     const doubleDigitChance=()=>Math.min(CLOVER_MAX_CHANCE,LUCKY_CHARM_BASE_CHANCE+luckyCharmUpgrades*LUCKY_CHARM_INCREASE+(cloverUntil>Date.now()?CLOVER_INCREASE:0));
     const luckyCharmCost=()=>LUCKY_CHARM_BASE_COST*Math.pow(2,luckyCharmUpgrades);
     const ROLL_SPEED_DURATION=5*60*1000;
@@ -787,7 +789,22 @@
       const nextAchievement=ACHIEVEMENTS.find(item=>claimedAchievements[String(item.threshold)]!==true);
 
       const cloverReached=cloverCaught>=1;
-      achievementToggle.classList.toggle('ready',(!!nextAchievement&&totalRolls>=nextAchievement.threshold)||(cloverReached&&!cloverAchievementClaimed()));
+      const luckySixReached=luckySixCaught>=1;
+      achievementToggle.classList.toggle('ready',(!!nextAchievement&&totalRolls>=nextAchievement.threshold)||(cloverReached&&!cloverAchievementClaimed())||(luckySixReached&&!luckySixAchievementClaimed()));
+
+      const luckySixCard=document.createElement('div');
+      luckySixCard.className=`achievement-upgrade${luckySixAchievementClaimed()?' claimed':''}`;
+      const luckySixClaimed=luckySixAchievementClaimed();
+      luckySixCard.innerHTML=`
+        <div class="achievement-name">🎰 TRUE LUCKY SIX</div>
+        <div class="achievement-progress">${luckySixReached?'1':'0'} / 1 szóstka — nagroda: Roll Speed +500 monet</div>
+        <div class="achievement-track"><div class="achievement-track-fill" style="width:${luckySixReached?100:0}%"></div></div>
+        <button class="claim-btn" ${luckySixReached&&!luckySixClaimed?'':'disabled'}>${luckySixClaimed?'ODEBRANO':luckySixReached?'ODBIERZ':'ZAMKNIĘTE'}</button>
+      `;
+      if(luckySixReached&&!luckySixClaimed) {
+        luckySixCard.querySelector('.claim-btn').addEventListener('click',claimLuckySixAchievement);
+      }
+      achievementList.appendChild(luckySixCard);
 
       const cloverCard=document.createElement('div');
       cloverCard.className=`achievement-upgrade${cloverAchievementClaimed()?' claimed':''}`;
@@ -863,6 +880,24 @@
       clearTimeout(rewardToast.hideTimer);
       rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
       winClunk();
+    }
+
+    function claimLuckySixAchievement() {
+      if(luckySixCaught<1 || luckySixAchievementClaimed()) return;
+      claimedAchievements.luckySix=true;
+      const now=Date.now();
+      rollSpeedUntil=rollSpeedUntil>now ? rollSpeedUntil+ROLL_SPEED_DURATION : now+ROLL_SPEED_DURATION;
+      coins+=500;
+      coinCount.textContent=coins;
+      saveProgress({claimedAchievements,coins,rollSpeedUntil,luckySixCaught});
+      updateAchievements();
+      updatePotionShop();
+      updateShop();
+      rewardToast.textContent='OSIĄGNIĘCIE ODBRANE: TRUE LUCKY SIX — ROLL SPEED na 5 minut +500 monet';
+      rewardToast.classList.add('show');
+      clearTimeout(rewardToast.hideTimer);
+      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+      rainbowWinFanfare();
     }
 
     achievementToggle.addEventListener('click',()=>{
@@ -1420,6 +1455,13 @@
           setTimeout(()=>el.parentElement.classList.remove('flash'),300);
         });
         const finalValues=slots.map(el=>Number(el.textContent));
+        if(finalValues.length===6 && finalValues.every(value=>value===finalValues[0])) {
+          if(luckySixCaught<1) {
+            luckySixCaught=1;
+            saveProgress({luckySixCaught});
+            updateAchievements();
+          }
+        }
         awardForMatch(findMatchingRun(finalValues));
         lever.classList.remove('pulled');
         setTimeout(()=>lever.classList.remove('running'),220);

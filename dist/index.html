@@ -353,6 +353,27 @@
 
     function awardForMatch(run) {
       slots.forEach(slot=>slot.parentElement.classList.remove('winning'));
+
+      const finalValues=slots.map(el=>el.textContent);
+      const allSingleDigit=finalValues.every(value=>/^\d$/.test(value));
+      if(allSingleDigit) {
+        for(let i=0;i<slots.length;i++) {
+          slots[i].parentElement.classList.add('winning');
+        }
+        coins+=5;
+        saveProgress();
+        updateCoins();
+        hint.textContent='BONUS 6 JEDNOCYFROWYCH: +5 MONET';
+        hint.classList.add('reward');
+        rewardTimer=setTimeout(()=>{
+          hint.textContent=defaultHint;
+          hint.classList.remove('reward');
+          slots.forEach(slot=>slot.parentElement.classList.remove('winning'));
+        },3600);
+        playReward();
+        return;
+      }
+
       if(!run) return;
       for(let i=run.start;i<run.start+run.length;i++) {
         slots[i].parentElement.classList.add('winning');

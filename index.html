@@ -255,7 +255,7 @@
       animation:potion-active 1s ease-in-out infinite alternate;
     }
     .clover-drop {
-      position:fixed; z-index:40; left:-90px; top:var(--clover-top,20vh);
+      position:fixed; z-index:50; left:-90px; top:var(--clover-top,20vh);
       width:64px; height:64px; display:grid; place-items:center;
       border:0; border-radius:50%; background:transparent;
       font-size:52px; line-height:1; cursor:pointer;
@@ -284,21 +284,52 @@
     .black-market-toggle:hover { filter:brightness(1.18); transform:scale(1.05); }
     .black-market-toggle:focus-visible { outline:2px solid #7cff72; outline-offset:3px; }
     .black-market-toggle.active { color:#fff; border-color:#7cff72; background:linear-gradient(#347d31,#183b17); box-shadow:0 0 14px rgba(124,255,114,.75),0 5px 10px #000; }
-    .black-market-panel {
-      position:fixed; right:clamp(16px,3vw,38px); top:clamp(338px,44vh,362px);
-      z-index:25; width:min(280px,calc(100vw - 32px)); max-height:calc(100vh - 378px); overflow-y:auto;
-      border:3px solid #68686d; border-radius:10px; background:linear-gradient(145deg,#29292d,#151518);
-      box-shadow:0 16px 35px #000,inset 0 0 18px rgba(255,255,255,.04); padding:14px;
-      opacity:0; transform:translateY(-8px); pointer-events:none; transition:opacity .18s,transform .18s; font-family:Arial,sans-serif;
+    .machine-view { position:absolute; inset:0; }
+    .machine-view.hidden { opacity:0; pointer-events:none; }
+    .black-market-room {
+      position:fixed; inset:0; z-index:40; display:none; overflow:hidden;
+      background:
+        radial-gradient(circle at 50% 38%,rgba(126,65,25,.22),transparent 23%),
+        linear-gradient(145deg,rgba(20,22,19,.96),rgba(5,6,5,.99)),
+        repeating-linear-gradient(90deg,#171912 0,#171912 110px,#12130f 112px,#12130f 220px);
+      font-family:Arial,sans-serif;
     }
-    .black-market-panel.open { opacity:1; transform:translateY(0); pointer-events:auto; }
-    .black-market-panel h2 { margin:0 0 12px; color:#7cff72; font-size:16px; letter-spacing:.12em; }
-    .black-market-card { border:2px solid #55555b; border-radius:8px; background:#1d1d20; padding:10px; }
-    .black-market-name { color:#7cff72; font-weight:900; font-size:14px; }
-    .black-market-description { color:#bbb; font-size:12px; line-height:1.45; margin-top:7px; }
-    .black-market-status { min-height:16px; margin-top:8px; color:#d9b84b; font-size:12px; font-weight:bold; }
-    .black-market-card button { width:100%; height:38px; margin-top:9px; border:0; border-radius:5px; background:#77c96d; color:#10230f; font-weight:900; cursor:pointer; }
-    .black-market-card button:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
+    .black-market-room.open { display:block; animation:black-market-enter .35s ease-out both; }
+    @keyframes black-market-enter { from { opacity:0; filter:brightness(.25); } to { opacity:1; filter:brightness(1); } }
+    .black-market-room::before {
+      content:""; position:absolute; inset:0; pointer-events:none;
+      background:radial-gradient(ellipse at center,transparent 25%,rgba(0,0,0,.82) 82%),linear-gradient(90deg,rgba(61,119,63,.05),transparent 20%,transparent 80%,rgba(61,119,63,.05));
+    }
+    .black-market-sign { position:absolute; left:50%; top:5%; transform:translateX(-50%); z-index:2; text-align:center; }
+    .black-market-sign h2 { margin:0; color:#89b582; font-family:Impact,"Arial Narrow Bold",sans-serif; font-size:clamp(26px,5vw,58px); letter-spacing:.28em; text-shadow:0 3px 0 #172c16,0 0 18px #203d20; }
+    .black-market-sign span { display:block; margin-top:8px; color:#777; font-size:11px; letter-spacing:.42em; }
+    .black-market-back {
+      position:absolute; left:clamp(14px,3vw,38px); top:clamp(14px,3vw,38px); z-index:5;
+      height:44px; padding:0 15px; border:2px solid #6a6a66; border-radius:7px;
+      background:linear-gradient(#343436,#1b1b1d); color:#ddd; font-weight:900; letter-spacing:.08em; cursor:pointer;
+    }
+    .black-market-back:hover { border-color:#94a98f; color:#fff; }
+    .black-market-table {
+      position:absolute; left:50%; bottom:-12%; width:min(900px,88vw); height:58%; transform:translateX(-50%); z-index:2;
+      border:14px solid #2a1b12; border-radius:48% 48% 9% 9%;
+      background:radial-gradient(ellipse at 50% 40%,#4b3423 0,#352419 58%,#1d1510 100%);
+      box-shadow:0 -8px 0 #15100d,0 25px 50px #000,inset 0 0 50px rgba(0,0,0,.72);
+    }
+    .black-market-table::before { content:""; position:absolute; left:6%; right:6%; top:8%; bottom:12%; border-radius:50%; border:2px solid rgba(156,111,67,.25); }
+    .black-market-table-card {
+      position:absolute; left:50%; top:24%; transform:translate(-50%,-50%) rotate(-2deg); z-index:3;
+      width:clamp(210px,27vw,300px); height:clamp(300px,40vh,420px);
+      display:flex; flex-direction:column; border:8px solid #d2c8a5; border-radius:14px;
+      background:linear-gradient(155deg,#20231f,#090a09); color:#eee;
+      box-shadow:0 20px 30px rgba(0,0,0,.8),inset 0 0 0 3px #4d543b;
+      padding:18px;
+    }
+    .black-market-table-card::after { content:"☠"; position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); color:#6f9c67; font-size:72px; opacity:.32; }
+    .black-market-name { position:relative; z-index:2; color:#93ca8a; font-family:Impact,"Arial Narrow Bold",sans-serif; font-size:clamp(20px,3vw,32px); text-align:center; line-height:1.05; letter-spacing:.04em; }
+    .black-market-description { position:relative; z-index:2; margin-top:auto; color:#d0d0c8; font-size:12px; line-height:1.45; text-align:center; }
+    .black-market-status { min-height:30px; margin:10px 0 8px; color:#d9b84b; font-size:12px; font-weight:bold; line-height:1.35; text-align:center; }
+    .black-market-table-card button { position:relative; z-index:4; height:46px; border:0; border-radius:6px; background:#77c96d; color:#10230f; font-weight:900; letter-spacing:.08em; cursor:pointer; }
+    .black-market-table-card button:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
     .potion-shop {
       position:fixed; right:clamp(16px,3vw,38px); top:clamp(230px,30vh,254px);
       z-index:25; width:min(280px,calc(100vw - 32px));
@@ -451,6 +482,13 @@
       .lever-base { width:20%; }
       .title { top:8%; }
       .hint { bottom:5%; }
+      .black-market-sign { top:11%; }
+      .black-market-sign h2 { font-size:26px; }
+      .black-market-sign span { font-size:8px; }
+      .black-market-back { height:38px; padding:0 10px; font-size:12px; }
+      .black-market-table { bottom:-5%; width:94vw; height:62%; border-width:8px; }
+      .black-market-table-card { top:26%; width:min(78vw,260px); height:min(43vh,330px); border-width:6px; padding:13px; }
+      .black-market-description { font-size:11px; }
     }
     @media (max-height:500px) {
       .machine { top:60%; height:min(46vh,300px); }
@@ -492,15 +530,18 @@
     <button class="shop-toggle" id="shop-toggle" aria-label="Otwórz sklep ulepszeń" aria-expanded="false" title="Sklep ulepszeń">🛒</button>
     <button class="potion-toggle" id="potion-toggle" aria-label="Otwórz sklep z potkami" aria-expanded="false" title="Sklep z potkami">🧪</button>
     <button class="black-market-toggle" id="black-market-toggle" aria-label="Otwórz Black Market" aria-expanded="false" title="Black Market">☠</button>
-    <aside class="black-market-panel" id="black-market-panel" aria-label="Black Market">
-      <h2>BLACK MARKET</h2>
-      <div class="black-market-card">
-        <div class="black-market-name">Are you lucky enough?</div>
-        <div class="black-market-description">Masz 5 minut, aby złapać koniczynę. Sukces: +10% na 15 minut. Porażka: koniczyna jest zablokowana na 15 minut.</div>
-        <div class="black-market-status" id="black-market-status"></div>
-        <button id="black-market-card-button" type="button">WYBIERZ KARTĘ</button>
+    <section class="black-market-room" id="black-market-room" aria-label="Pokój Black Market" aria-hidden="true">
+      <button class="black-market-back" id="black-market-back" type="button">← POWRÓT</button>
+      <div class="black-market-sign"><h2>BLACK MARKET</h2><span>PRIVATE ROOM • MEMBERS ONLY</span></div>
+      <div class="black-market-table">
+        <article class="black-market-table-card" aria-label="Karta Are you lucky enough?">
+          <div class="black-market-name">Are you lucky enough?</div>
+          <div class="black-market-description">Masz 5 minut, aby złapać koniczynę. Sukces: +10% na 15 minut. Porażka: koniczyna i karta są zablokowane na 15 minut.</div>
+          <div class="black-market-status" id="black-market-status"></div>
+          <button id="black-market-card-button" type="button">WYBIERZ KARTĘ</button>
+        </article>
       </div>
-    </aside>
+    </section>
     <aside class="potion-shop" id="potion-shop" aria-label="Sklep z potkami">
       <h2>POTION SHOP</h2>
       <label class="potion-slider" for="potion-volume"><span>Głośność potek</span><span id="potion-volume-value">70%</span><input type="range" id="potion-volume" min="0" max="100" value="70"></label>
@@ -892,7 +933,8 @@
     const sfxVolumeValue=document.getElementById('sfx-volume-value');
     const musicSettingsStatus=document.getElementById('music-settings-status');
     const blackMarketToggle=document.getElementById('black-market-toggle');
-    const blackMarketPanel=document.getElementById('black-market-panel');
+    const blackMarketRoom=document.getElementById('black-market-room');
+    const blackMarketBack=document.getElementById('black-market-back');
     const blackMarketStatus=document.getElementById('black-market-status');
     const blackMarketCardButton=document.getElementById('black-market-card-button');
 
@@ -1149,22 +1191,30 @@
     shopToggle.addEventListener('click',()=>{
       const open=shop.classList.toggle('open');
       shopToggle.setAttribute('aria-expanded',String(open));
-      if(open) { potionShop.classList.remove('open'); blackMarketPanel.classList.remove('open'); }
+      if(open) potionShop.classList.remove('open');
     });
 
     potionToggle.addEventListener('click',()=>{
       const open=potionShop.classList.toggle('open');
       potionToggle.setAttribute('aria-expanded',String(open));
-      if(open) { shop.classList.remove('open'); blackMarketPanel.classList.remove('open'); }
+      if(open) shop.classList.remove('open');
       updatePotionShop();
     });
 
-    blackMarketToggle.addEventListener('click',()=>{
-      const open=blackMarketPanel.classList.toggle('open');
-      blackMarketToggle.setAttribute('aria-expanded',String(open));
-      if(open) { shop.classList.remove('open'); potionShop.classList.remove('open'); achievementPanel.classList.remove('open'); }
+    function enterBlackMarket() {
+      shop.classList.remove('open'); potionShop.classList.remove('open'); achievementPanel.classList.remove('open');
+      blackMarketRoom.classList.add('open');
+      blackMarketRoom.setAttribute('aria-hidden','false');
+      blackMarketToggle.setAttribute('aria-expanded','true');
       updateBlackMarket();
-    });
+    }
+    function leaveBlackMarket() {
+      blackMarketRoom.classList.remove('open');
+      blackMarketRoom.setAttribute('aria-hidden','true');
+      blackMarketToggle.setAttribute('aria-expanded','false');
+    }
+    blackMarketToggle.addEventListener('click',enterBlackMarket);
+    blackMarketBack.addEventListener('click',leaveBlackMarket);
 
     document.getElementById('info-turbo').addEventListener('click',()=>{
       document.getElementById('turbo-info').classList.toggle('show');

@@ -512,6 +512,8 @@
     const progress=loadProgress();
     let coins=Number.isFinite(progress.coins) && progress.coins>=0 ? progress.coins : 0;
     let totalRolls=Number.isSafeInteger(progress.totalRolls) && progress.totalRolls>=0 ? progress.totalRolls : 0;
+    let totalRolledNumberSum=Number.isSafeInteger(progress.totalRolledNumberSum) && progress.totalRolledNumberSum>=0 ? progress.totalRolledNumberSum : 0;
+    let permanentRollSpeedClaims=Number.isSafeInteger(progress.permanentRollSpeedClaims) && progress.permanentRollSpeedClaims>=0 ? progress.permanentRollSpeedClaims : 0;
     const FASTER_ROLL_COSTS=[5,100,300,600,1000];
     let fasterRollLevel=Number.isInteger(progress.fasterRollLevel)
       ? Math.max(0,Math.min(FASTER_ROLL_COSTS.length,progress.fasterRollLevel))
@@ -559,7 +561,9 @@
     const CLOVER_MAX_CHANCE=1;
     let rollSpeedUntil=Number.isSafeInteger(progress.rollSpeedUntil) ? progress.rollSpeedUntil : 0;
     let cloverUntil=Number.isSafeInteger(progress.cloverUntil) ? progress.cloverUntil : 0;
-    let rollDuration=1700-fasterRollLevel*100-(rollSpeedUntil>Date.now()?1000:0);
+    const permanentRollSpeedBonus=()=>permanentRollSpeedClaims*100;
+    const calculateRollDuration=()=>Math.max(100,1700-fasterRollLevel*100-(rollSpeedUntil>Date.now()?1000:0)-permanentRollSpeedBonus());
+    let rollDuration=calculateRollDuration();
     let audioContext=null;
     let musicTimer=null;
     let musicStep=0;
@@ -823,7 +827,9 @@
 
       const cloverReached=cloverCaught>=1;
       const luckySixReached=luckySixCaught>=1;
-      achievementToggle.classList.toggle('ready',(!!nextAchievement&&totalRolls>=nextAchievement.threshold)||(cloverReached&&!cloverAchievementClaimed())||(luckySixReached&&!luckySixAchievementClaimed()));
+      const sumReached=totalRolledNumberSum>=10000;
+      const sumClaimed=claimedAchievements.sum10000===true;
+      achievementToggle.classList.toggle('ready',(!!nextAchievement&&totalRolls>=nextAchievement.threshold)||(cloverReached&&!cloverAchievementClaimed())||(luckySixReached&&!luckySixAchievementClaimed())||(sumReached&&!sumClaimed));
 
       const luckySixCard=document.createElement('div');
       luckySixCard.className=`achievement-upgrade${luckySixAchievementClaimed()?' claimed':''}`;
@@ -852,6 +858,19 @@
         cloverCard.querySelector('.claim-btn').addEventListener('click',claimCloverAchievement);
       }
       achievementList.appendChild(cloverCard);
+
+      const sumCard=document.createElement('div');
+      sumCard.className=`achievement-upgrade${sumClaimed?' claimed':''}`;
+      sumCard.innerHTML=`
+        <div class="achievement-name">🔢 SUMA 10 000</div>
+        <div class="achievement-progress">${Math.min(totalRolledNumberSum,10000)} / 10000 sumy liczb — nagroda: permanentny Roll Speed -0,1 s</div>
+        <div class="achievement-track"><div class="achievement-track-fill" style="width:${Math.max(0,Math.min(100,totalRolledNumberSum/100*100))}%"></div></div>
+        <button class="claim-btn" ${sumReached&&!sumClaimed?'':'disabled'}>${sumClaimed?'ODEBRANO':sumReached?'ODBIERZ':'ZAMKNIĘTE'}</button>
+      `;
+      if(sumReached&&!sumClaimed) {
+        sumCard.querySelector('.claim-btn').addEventListener('click',claimSumAchievement);
+      }
+      achievementList.appendChild(sumCard);
 
       if(!nextAchievement) {
         const complete=document.createElement('div');
@@ -913,6 +932,22 @@
       clearTimeout(rewardToast.hideTimer);
       rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
       winClunk();
+    }
+
+    function claimSumAchievement() {
+      if(totalRolledNumberSum<10000 || claimedAchievements.sum10000===true) return;
+      claimedAchievements.sum10000=true;
+      permanentRollSpeedClaims=1;
+      rollDuration=calculateRollDuration();
+      saveProgress({claimedAchievements,permanentRollSpeedClaims,totalRolledNumberSum});
+      updateAchievements();
+      updatePotionShop();
+      updateShop();
+      rewardToast.textContent='OSIĄGNIĘCIE ODBRANE: SUMA 10 000 — permanentny Roll Speed -0,1 s';
+      rewardToast.classList.add('show');
+      clearTimeout(rewardToast.hideTimer);
+      rewardToast.hideTimer=setTimeout(()=>rewardToast.classList.remove('show'),3600);
+      rainbowWinFanfare();
     }
 
     function claimLuckySixAchievement() {
@@ -1015,12 +1050,12 @@
         const rest=seconds%60;
         rollSpeedButton.disabled=true;
         rollSpeedButton.textContent=`AKTYWNA — ${minutes}:${String(rest).padStart(2,'0')}`;
-        rollDuration=Math.max(100,1700-fasterRollLevel*100-1000);
+        rollDuration=calculateRollDuration();
       } else {
         rollSpeedUntil=0;
         rollSpeedButton.disabled=false;
         rollSpeedButton.textContent='KUP — 500 MONET';
-        rollDuration=1700-fasterRollLevel*100;
+        rollDuration=calculateRollDuration();
       }
     }
 
@@ -1124,7 +1159,7 @@
       }
       coins-=cost;
       fasterRollLevel++;
-      rollDuration=1700-fasterRollLevel*100-(rollSpeedUntil>Date.now()?1000:0);
+      rollDuration=calculateRollDuration();
       coinCount.textContent=coins;
       shopMessage.textContent=`Faster Roll ulepszony do poziomu ${fasterRollLevel}! Losowanie jest szybsze o kolejne 0,1 sekundy.`;
       saveProgress({fasterRollLevel,turboOwned:fasterRollLevel>0});
@@ -1537,6 +1572,12 @@
           setTimeout(()=>el.parentElement.classList.remove('flash'),300);
         });
         const finalValues=slots.map(el=>Number(el.textContent));
+        if(finalValues.length===6) {
+          const rolledSum=finalValues.reduce((sum,value)=>sum+value,0);
+          totalRolledNumberSum+=rolledSum;
+          saveProgress({totalRolledNumberSum,claimedAchievements});
+          updateAchievements();
+        }
         if(finalValues.length===6 && finalValues.every(value=>value===finalValues[0])) {
           if(luckySixCaught<1) {
             luckySixCaught=1;

@@ -178,6 +178,33 @@
     }
     .shop-toggle:hover { filter:brightness(1.18); transform:scale(1.05); }
     .shop-toggle:focus-visible { outline:2px solid #f5d36a; outline-offset:3px; }
+    .potion-toggle {
+      position:fixed; right:clamp(16px,3vw,38px); top:clamp(122px,16vh,146px);
+      z-index:30; width:46px; height:46px; padding:0;
+      display:grid; place-items:center;
+      border:2px solid #77776c; border-radius:50%;
+      background:linear-gradient(#4a4a4e,#26262a); color:#a9e8ff;
+      font:900 22px Arial,sans-serif; cursor:pointer;
+      box-shadow:0 5px 10px #000,inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .potion-toggle:hover { filter:brightness(1.18); transform:scale(1.05); }
+    .potion-toggle:focus-visible { outline:2px solid #a9e8ff; outline-offset:3px; }
+    .potion-shop {
+      position:fixed; right:clamp(16px,3vw,38px); top:clamp(176px,23vh,200px);
+      z-index:25; width:min(280px,calc(100vw - 32px));
+      border:3px solid #68686d; border-radius:10px;
+      background:linear-gradient(145deg,#29292d,#151518);
+      box-shadow:0 16px 35px #000,inset 0 0 18px rgba(255,255,255,.04);
+      padding:14px; opacity:0; transform:translateY(-8px); pointer-events:none;
+      transition:opacity .18s,transform .18s; font-family:Arial,sans-serif;
+    }
+    .potion-shop.open { opacity:1; transform:translateY(0); pointer-events:auto; }
+    .potion-shop h2 { margin:0 0 12px; color:#f0ede3; font-size:16px; letter-spacing:.12em; }
+    .potion-item { border:2px solid #55555b; border-radius:8px; background:#1d1d20; padding:10px; }
+    .potion-name { color:#a9e8ff; font-weight:900; font-size:14px; }
+    .potion-description { color:#bbb; font-size:12px; line-height:1.45; margin-top:7px; }
+    .potion-buy { width:100%; height:34px; margin-top:9px; border:0; border-radius:5px; background:#d9b84b; color:#2b2208; font-weight:900; cursor:pointer; }
+    .potion-buy:disabled { background:#4f4f50; color:#a5a5a5; cursor:not-allowed; }
     .shop {
       position:fixed; right:clamp(16px,3vw,38px); top:clamp(122px,16vh,146px);
       z-index:25; width:min(280px,calc(100vw - 32px));
@@ -245,6 +272,8 @@
       .achievement-toggle,.shop-toggle { top:54px; }
       .achievement-panel { top:108px; }
       .shop { top:108px; }
+      .potion-toggle { top:54px; right:70px; }
+      .potion-shop { top:108px; }
     }
   </style>
 </head>
@@ -259,6 +288,15 @@
       <div id="achievement-list"></div>
     </aside>
     <button class="shop-toggle" id="shop-toggle" aria-label="Otwórz sklep ulepszeń" aria-expanded="false" title="Sklep ulepszeń">🛒</button>
+    <button class="potion-toggle" id="potion-toggle" aria-label="Otwórz sklep z potkami" aria-expanded="false" title="Sklep z potkami">🧪</button>
+    <aside class="potion-shop" id="potion-shop" aria-label="Sklep z potkami">
+      <h2>POTION SHOP</h2>
+      <div class="potion-item">
+        <div class="potion-name">ROLL SPEED</div>
+        <div class="potion-description">Krótki roll: -1,0 sekundy przez 5 minut.</div>
+        <button class="potion-buy" id="buy-roll-speed">KUP — 500 MONET</button>
+      </div>
+    </aside>
     <aside class="shop" id="shop" aria-label="Sklep ulepszeń">
       <h2>UPGRADE SHOP</h2>
       <div class="upgrade">
@@ -348,7 +386,10 @@
       : {};
     const doubleDigitChance=()=>Math.min(LUCKY_CHARM_MAX_CHANCE,LUCKY_CHARM_BASE_CHANCE+luckyCharmUpgrades*LUCKY_CHARM_INCREASE);
     const luckyCharmCost=()=>LUCKY_CHARM_BASE_COST*Math.pow(2,luckyCharmUpgrades);
-    let rollDuration=1700-fasterRollLevel*100;
+    const ROLL_SPEED_DURATION=5*60*1000;
+    const ROLL_SPEED_COST=500;
+    let rollSpeedUntil=Number.isSafeInteger(progress.rollSpeedUntil) ? progress.rollSpeedUntil : 0;
+    let rollDuration=1700-fasterRollLevel*100-(rollSpeedUntil>Date.now()?1000:0);
     let audioContext=null;
     const hint=document.querySelector('.hint');
     const defaultHint=hint.textContent;
@@ -393,6 +434,9 @@
     const rewardToast=document.getElementById('reward-toast');
     const shop=document.getElementById('shop');
     const shopToggle=document.getElementById('shop-toggle');
+    const potionShop=document.getElementById('potion-shop');
+    const potionToggle=document.getElementById('potion-toggle');
+    const rollSpeedButton=document.getElementById('buy-roll-speed');
     const turboButton=document.getElementById('buy-turbo');
     const turboLevel=document.getElementById('turbo-level');
     const luckyCharmButton=document.getElementById('buy-lucky-charm');
@@ -483,6 +527,14 @@
     shopToggle.addEventListener('click',()=>{
       const open=shop.classList.toggle('open');
       shopToggle.setAttribute('aria-expanded',String(open));
+      if(open) potionShop.classList.remove('open');
+    });
+
+    potionToggle.addEventListener('click',()=>{
+      const open=potionShop.classList.toggle('open');
+      potionToggle.setAttribute('aria-expanded',String(open));
+      if(open) shop.classList.remove('open');
+      updatePotionShop();
     });
 
     document.getElementById('info-turbo').addEventListener('click',()=>{
@@ -492,6 +544,40 @@
     document.getElementById('info-lucky-charm').addEventListener('click',()=>{
       document.getElementById('lucky-charm-info').classList.toggle('show');
     });
+
+    function updatePotionShop() {
+      const remaining=Math.max(0,rollSpeedUntil-Date.now());
+      if(remaining>0) {
+        const seconds=Math.ceil(remaining/1000);
+        const minutes=Math.floor(seconds/60);
+        const rest=seconds%60;
+        rollSpeedButton.disabled=true;
+        rollSpeedButton.textContent=`AKTYWNA — ${minutes}:${String(rest).padStart(2,'0')}`;
+        rollDuration=Math.max(100,1700-fasterRollLevel*100-1000);
+      } else {
+        rollSpeedUntil=0;
+        rollSpeedButton.disabled=false;
+        rollSpeedButton.textContent='KUP — 500 MONET';
+        rollDuration=1700-fasterRollLevel*100;
+      }
+    }
+
+    rollSpeedButton.addEventListener('click',()=>{
+      if(Date.now()<rollSpeedUntil) return;
+      if(coins<ROLL_SPEED_COST) {
+        potionShop.querySelector('.potion-description').textContent=`Potrzebujesz jeszcze co najmniej ${ROLL_SPEED_COST-coins} monet. Roll Speed trwa 5 minut i skraca roll o 1,0 sekundy.`;
+        return;
+      }
+      coins-=ROLL_SPEED_COST;
+      rollSpeedUntil=Date.now()+ROLL_SPEED_DURATION;
+      coinCount.textContent=coins;
+      saveProgress({coins,rollSpeedUntil});
+      updatePotionShop();
+      potionShop.querySelector('.potion-description').textContent='Roll Speed aktywny: -1,0 sekundy przez 5 minut.';
+    });
+
+    updatePotionShop();
+    setInterval(updatePotionShop,1000);
 
     luckyCharmButton.addEventListener('click',()=>{
       if(luckyCharmUpgrades>=LUCKY_CHARM_MAX_PURCHASES) return;
@@ -517,7 +603,7 @@
       }
       coins-=cost;
       fasterRollLevel++;
-      rollDuration=1700-fasterRollLevel*100;
+      rollDuration=1700-fasterRollLevel*100-(rollSpeedUntil>Date.now()?1000:0);
       coinCount.textContent=coins;
       shopMessage.textContent=`Faster Roll ulepszony do poziomu ${fasterRollLevel}! Losowanie jest szybsze o kolejne 0,1 sekundy.`;
       saveProgress({fasterRollLevel,turboOwned:fasterRollLevel>0});

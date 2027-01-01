@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>RNGdle — jeden rzut. Milion możliwości.</title>
+  <meta name="description" content="RNGdle to codzienna gra losowa: jeden rzut od 0 do 1 000 000, 129 odznak, punkty entropii EP i lokalny ranking. Sprawdź, co wylosuje Twój dzień.">
+  <meta name="theme-color" content="#F3EFE5">
+  <meta property="og:title" content="RNGdle — jeden rzut. Milion możliwości.">
+  <meta property="og:description" content="Codzienny eksperyment losowy. Wylosuj liczbę, odkryj jej wzory i zbieraj odznaki.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111111'/%3E%3Cpath d='M32 8l5.6 18.4L56 32l-18.4 5.6L32 56l-5.6-18.4L8 32l18.4-5.6z' fill='%23C6F432'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/archivo-black-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('rngdle.state.v1');
+        var theme = raw ? JSON.parse(raw).theme : 'system';
+        if (!theme) theme = 'system';
+        var dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (error) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#app">Przejdź do gry</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#/graj" aria-label="RNGdle — graj">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span class="brand-word">RNGdle<span class="brand-dot">.</span></span>
+        <span class="brand-tag">lab</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Główna nawigacja">
+        <a class="nav-link" href="#/graj" data-route="graj">Graj</a>
+        <a class="nav-link" href="#/ranking" data-route="ranking">Ranking</a>
+        <a class="nav-link" href="#/kolekcja" data-route="kolekcja">Kolekcja</a>
+        <a class="nav-link" href="#/zasady" data-route="zasady">Jak grać</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="#/ustawienia" class="icon-btn settings-link" data-route="ustawienia" aria-label="Ustawienia" title="Ustawienia">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01A1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"></path></svg>
+        </a>
+        <button type="button" class="icon-btn" id="theme-toggle" data-action="cycle-theme" aria-label="Zmień motyw" title="Zmień motyw"></button>
+        <button type="button" class="profile-btn" id="profile-btn" data-action="open-profile" aria-label="Profil gracza"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="app-main" tabindex="-1">
+    <div class="boot-loader" role="status">
+      <span class="boot-mark">✦</span>
+      <span>Mieszamy entropię…</span>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a class="brand brand-footer" href="#/graj" aria-label="RNGdle — graj">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span class="brand-word">RNGdle<span class="brand-dot">.</span></span>
+          <span class="brand-tag">lab</span>
+        </a>
+        <p>Dzienny eksperyment losowy. Jeden rzut, 1 000 001 możliwości i garść matematyki, która zamienia cyfry w odznaki.</p>
+        <div class="footer-sticker" aria-hidden="true">100% entropii · 0% nudy</div>
+      </div>
+      <div class="footer-col">
+        <h3>Gra</h3>
+        <a href="#/graj">Losuj dzisiaj</a>
+        <a href="#/ranking">Ranking</a>
+        <a href="#/kolekcja">Kolekcja odznak</a>
+      </div>
+      <div class="footer-col">
+        <h3>Wiedzą</h3>
+        <a href="#/zasady">Jak to działa</a>
+        <a href="#/zasady">System EP i rzadkości</a>
+        <a href="#/ustawienia">Ustawienia</a>
+      </div>
+      <div class="footer-note">
+        <span class="chip chip-outline">WERSJA 1.0</span>
+        <p>RNGdle.lab · dzienny eksperyment losowy.</p>
+        <p class="footer-small">Profil, wyniki i kolekcja zostają w tej przeglądarce. Ranking uzupełniają symulowani gracze.</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Jeden rzut dziennie. Bez drugiej szansy.</span>
+      <span>Zrobione z ✦ dla kochających liczby.</span>
+    </div>
+  </footer>
+
+  <nav class="bottom-nav" aria-label="Nawigacja mobilna">
+    <a href="#/graj" class="bottom-link" data-route="graj">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"></rect><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"></circle><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"></circle><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"></circle><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"></circle></svg>
+      <span>Graj</span>
+    </a>
+    <a href="#/ranking" class="bottom-link" data-route="ranking">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M7 6H4v1a3 3 0 0 0 3 3"></path><path d="M17 6h3v1a3 3 0 0 1-3 3"></path></svg>
+      <span>Ranking</span>
+    </a>
+    <a href="#/kolekcja" class="bottom-link" data-route="kolekcja">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3z"></path></svg>
+      <span>Kolekcja</span>
+    </a>
+    <a href="#/zasady" class="bottom-link" data-route="zasady">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path><path d="M8 7h8"></path><path d="M8 11h5"></path></svg>
+      <span>Zasady</span>
+    </a>
+  </nav>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <noscript>
+    <div class="noscript">RNGdle potrzebuje włączonego JavaScriptu, żeby losować liczby i liczyć EP.</div>
+  </noscript>
+
+  <script defer src="js/core.js"></script>
+  <script defer src="js/catalog.js"></script>
+  <script defer src="js/leaderboard.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

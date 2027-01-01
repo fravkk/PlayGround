@@ -15,6 +15,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 log() { printf '[device-proxy] %s\n' "$*" >&2; }
 mkdir -p "$work" && chmod 700 "$work"
 status() { printf '{"result":"%s"}\n' "$1" > "$work/status.json" 2>/dev/null || true; }
+if [[ "${OMGITHUB_HOST:-}" == colab ]]; then status device_offline; exit 5; fi
 status device_error
 
 umask 077

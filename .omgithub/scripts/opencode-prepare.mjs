@@ -87,7 +87,7 @@ export async function prepare(env = process.env, fetcher = fetch) {
     if (/^[\w.-]+\/[\w.-]+$/.test(repository || '') && Number.isSafeInteger(event.issue?.number)) {
       await fetcher(`${env.GITHUB_API_URL || 'https://api.github.com'}/repos/${repository}/issues/${event.issue.number}/comments`, {
         method: 'POST', headers: { Authorization: `Bearer ${env.GH_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: `OpenCode preparation failed. Check repository access and the selected branch in [the run log](https://github.com/${repository}/actions/runs/${env.GITHUB_RUN_ID}).` }),
+        body: JSON.stringify({ body: `OpenCode preparation failed. Check repository access and the selected branch in [the run log](${env.OMGITHUB_RUN_URL || `https://github.com/${repository}/actions/runs/${env.GITHUB_RUN_ID}`}).` }),
         signal: AbortSignal.timeout(30000), redirect: 'error',
       }).catch(() => {});
     }

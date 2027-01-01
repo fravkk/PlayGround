@@ -36,7 +36,7 @@ jobs:
         continue-on-error: true
         shell: bash
         env:
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.needs.prepare.outputs.issue_number }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.inputs.issue_number }}
           OMGITHUB_ORIGIN: ${{ vars.OMGITHUB_ORIGIN || 'https://omgithub.com' }}
         run: |
           /usr/bin/time -p node --input-type=module <<'NODE'
@@ -70,7 +70,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.needs.prepare.outputs.issue_number }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.inputs.issue_number }}
           OMGITHUB_ORIGIN: ${{ vars.OMGITHUB_ORIGIN || 'https://omgithub.com' }}
         run: |
           /usr/bin/time -p curl --fail-with-body --silent --show-error --retry 2 --retry-all-errors --max-time 15 \
@@ -92,7 +92,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.needs.prepare.outputs.issue_number }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.inputs.issue_number }}
           OMGITHUB_ORIGIN: ${{ vars.OMGITHUB_ORIGIN || 'https://omgithub.com' }}
         run: |
           sequence=$(/usr/bin/time -p node -p 'Date.now()')
@@ -105,7 +105,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.needs.prepare.outputs.issue_number }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.inputs.issue_number }}
           OMGITHUB_ORIGIN: ${{ vars.OMGITHUB_ORIGIN || 'https://omgithub.com' }}
           OUTCOME: ${{ job.status }}
         run: |
@@ -119,7 +119,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: /usr/bin/time -p node .omgithub/scripts/run-slots.mjs
-    if: github.event_name == 'workflow_dispatch' || (github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'OpenCode'))
+    # A new Colab issue runs in the user's own Colab runtime.
+    if: github.event_name == 'workflow_dispatch' || (github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'OpenCode') && !contains(github.event.issue.body, '"host":"colab"'))
     concurrency:
       group: omgithub-runner-admission-${{ github.repository }}
       cancel-in-progress: false
@@ -522,6 +523,12 @@ jobs:
             printf '\n' >> "$PROJECT_DIR/Agents.md"
             cat "$template" >> "$PROJECT_DIR/Agents.md"
           }
+
+          # Another build may run on the same Colab machine, so this one has its own port and temporary folder.
+          if [[ "${OMGITHUB_HOST:-}" == colab ]]; then
+            printf '\n## Shared machine\n\n- Another build may run on this machine. Serve the app on port %s, already set as PORT. Leave other ports alone.\n- Keep temporary files in %s.\n' \
+              "$APP_PORT" "${TMPDIR:-/tmp}" >> "$PROJECT_DIR/Agents.md"
+          fi
 
           # Match issue labels and request hashtags to template stems generically.
           template_keys="$(node -e '
@@ -1142,7 +1149,7 @@ jobs:
           gh release create "$tag" "${release_assets[@]}" \
             --target "$TARGET_SHA" \
             --title "OpenCode logs for run #${GITHUB_RUN_NUMBER}" \
-            --notes "Generated OpenCode response and execution logs for workflow run [#${GITHUB_RUN_NUMBER}](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})." \
+            --notes "Generated OpenCode response and execution logs for workflow run [#${GITHUB_RUN_NUMBER}](${OMGITHUB_RUN_URL:-https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}})." \
             --latest=false
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1196,7 +1203,7 @@ jobs:
           script: |
             require(`${process.env.RUNTIME_DIR}/.github/scripts/github-rate-observer.cjs`).attach(github, process.env.OPENCODE_WEB_DIR);
             const number = Number(process.env.TRIGGER_ISSUE_NUMBER);
-            const runUrl = `https://github.com/${process.env.TARGET_REPOSITORY}/actions/runs/${context.runId}`;
+            const runUrl = process.env.OMGITHUB_RUN_URL || `https://github.com/${process.env.TARGET_REPOSITORY}/actions/runs/${context.runId}`;
             const warn = (error) => core.warning(error.message);
             await github.rest.issues.createComment({
               owner: process.env.TARGET_OWNER,

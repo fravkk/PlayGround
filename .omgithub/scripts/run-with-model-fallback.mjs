@@ -22,6 +22,8 @@ export function modelCandidates(selected, live = null, chain = defaultModelChain
   return [...new Set([selected, ...rest].filter(Boolean))]
 }
 export function resolveRunModels({ selected, live = null, fusionEnabled = false, requireShared = false, forceSharedTest = false, route = 'none', adminChain = null, modelList = null }) {
+  // A Colab pick names where the build runs; inside the runtime it is the same free OpenCode model.
+  if (selected?.startsWith('colab/')) selected = 'opencode/' + selected.slice(6)
   if (requireShared) {
     if (!fusionEnabled) throw new Error('Required shared Fusion plugin unavailable; refusing free-model fallback')
     // Only the admin forced-shared test is Fusion-only. A shared checkout merely supplies the
@@ -51,8 +53,8 @@ export function retryableProviderError(error) {
   if (!error || typeof error !== 'object') return false
   const type = String(error.type || ''), message = String(error.message || '')
   // 402 is the provider billing wall ("Insufficient Balance"): that row cannot answer, so the
-  // chain moves on instead of stopping before the Fusion rows.
-  return [402, 429, 500, 502, 503, 504].includes(Number(error.status)) || ['provider.free-limit', 'provider.rate-limit', 'provider.quota', 'provider.overloaded', 'provider.model-not-found'].includes(type) ||
+  // chain moves on instead of stopping before the Fusion rows. 404 is a route that is gone.
+  return [402, 404, 429, 500, 502, 503, 504].includes(Number(error.status)) || ['provider.free-limit', 'provider.rate-limit', 'provider.quota', 'provider.overloaded', 'provider.model-not-found'].includes(type) ||
     /FreeUsageLimit|ModelDeprecated|model.*(?:not found|unavailable|deprecated)|free usage limit|rate.limit|insufficient[_ ]balance|insufficient (?:quota|credits?|funds)|quota exceeded|payment required|billing/i.test(message) ||
     // A dropped upstream stream is worth another model, not a failed build.
     /upstream connection lost|connection (?:lost|reset|closed)|ECONNRESET|fetch failed|socket hang up|terminated/i.test(message)
@@ -171,14 +173,14 @@ export function freeEgressModel(model) {
 }
 // Lazy egress: WARP is a model-list route. Before that row runs, set WARP up and
 // restart `opencode serve` behind it.
-// Exit 0 = WARP, other = runner network. Runs at most once.
+// Exit 0 = WARP up, 2 = phone relay without WARP, other = runner network. Runs at most once.
 export function lazyProxySetup({ env = process.env, binary, logFile }) {
   const script = join(dirname(fileURLToPath(import.meta.url)), 'lazy-proxy-setup.sh')
   return () => new Promise(done => {
     const fd = openSync(logFile, 'a')
     const child = spawn('bash', [script], { cwd: env.PROJECT_DIR, env: { ...env, OPENCODE_BIN: binary }, stdio: ['ignore', 'ignore', fd] })
     child.on('error', () => { closeSync(fd); done('none') })
-    child.on('close', status => { closeSync(fd); done(status === 0 ? 'warp' : 'none') })
+    child.on('close', status => { closeSync(fd); done(status === 0 ? 'warp' : status === 2 ? 'device' : 'none') })
   })
 }
 // Dead proxy: restart `opencode serve` on the runner network instead of letting every model
@@ -210,8 +212,8 @@ export async function runModels({ binary, port, promptFile, logFile, exitFile, s
   const attempts = []
   // A spent free-model quota belongs to one egress: later rows with the same model and route
   // are pointless, while the same model behind WARP is a different egress and still gets a turn.
-  const spentEgress = new Set()
-  let fusionSwitched = false, dropped = false
+  const spentEgress = new Set(), spentModels = new Set()
+  let fusionSwitched = false, dropped = false, warpStarted = false
   const stop = signal => { interrupted = true; child?.kill(signal) }
   const onTerm = () => stop('SIGTERM'), onInt = () => stop('SIGINT')
   process.on('SIGTERM', onTerm); process.on('SIGINT', onInt)
@@ -228,7 +230,13 @@ export async function runModels({ binary, port, promptFile, logFile, exitFile, s
         const setup = lazyProxy; lazyProxy = null
         appendFileSync(logFile, '[model-fallback] Reached a WARP model row; setting up the WARP proxy now.\n')
         const mode = await setup().catch(() => 'none')
+        warpStarted = mode === 'warp'
         appendFileSync(logFile, `[model-fallback] Lazy proxy: ${mode}.\n`)
+      }
+      // Without WARP a WARP row repeats the request that already hit the free limit.
+      if (routeList[index] === 'warp' && !warpStarted && spentModels.has(model)) {
+        appendFileSync(logFile, `[model-fallback] Skipping ${model} on warp: WARP did not start after the free limit.\n`)
+        continue
       }
       const started = Date.now()
       writeFileSync(join(directory, 'main-model'), model + '\n')
@@ -269,7 +277,7 @@ export async function runModels({ binary, port, promptFile, logFile, exitFile, s
       const retryable = outcome !== 'interrupted' && (retryableProviderError(failure) || fusionFallbackError(model, failure))
       attempts.push({ model, cli_code: cliCode, outcome: outcome || 'unverified', code, retryable, error_class: code === 0 ? null : attemptErrorClass(failure) || (outcome === 'interrupted' ? null : 'other'), duration_ms: Date.now() - started })
       // Free-model quota is per egress block; Fusion is a separate credential and keeps its rows.
-      if (code !== 0 && !interrupted && model !== fusionModel && attemptErrorClass(failure) === 'free-limit') spentEgress.add(egress)
+      if (code !== 0 && !interrupted && model !== fusionModel && attemptErrorClass(failure) === 'free-limit') { spentEgress.add(egress); spentModels.add(model) }
       writeFileSync(join(directory, 'model-attempts.json'), JSON.stringify(attempts))
       await reportSessionStats({ api, sessionID, directory, env, attempts })
       await pingHeartbeat(env)
@@ -281,6 +289,7 @@ export async function runModels({ binary, port, promptFile, logFile, exitFile, s
         appendFileSync(logFile, '[model-fallback] The proxy refused to open tunnels; restarting OpenCode without it.\n')
         const ok = drop ? await drop().catch(() => false) : false
         attempts.at(-1).proxy_drop = ok ? 'ok' : 'failed'
+        if (ok) warpStarted = false
         writeFileSync(join(directory, 'model-attempts.json'), JSON.stringify(attempts))
         if (ok) { appendFileSync(logFile, `[model-fallback] Proxy dropped; retrying ${model}.\n`); index--; continue }
       }

@@ -35,4 +35,5 @@ export async function enforceSlots({ repository, run, token, request = fetch, pa
   }
   return victims.map(r => String(r.id))
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await enforceSlots({ repository: process.env.GITHUB_REPOSITORY, run: process.env.GITHUB_RUN_ID, token: process.env.GH_TOKEN })
+// The limit protects the repository's Actions runners; a Colab build uses none.
+if (process.env.OMGITHUB_HOST !== 'colab' && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await enforceSlots({ repository: process.env.GITHUB_REPOSITORY, run: process.env.GITHUB_RUN_ID, token: process.env.GH_TOKEN })

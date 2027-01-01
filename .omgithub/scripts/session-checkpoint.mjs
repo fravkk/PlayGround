@@ -241,7 +241,7 @@ export function saveCheckpoint({ interrupted = false } = {}) {
     if (remote) {
       let prior
       try { prior = JSON.parse(git('show', `${remote}:.omgithub/checkpoint.json`)) } catch {}
-      if (prior && (prior.run_id > run || prior.run_id === run && prior.attempt > metadata.attempt)) throw new Error('Checkpoint was superseded.')
+      if (prior && ((prior.run_id >= 8e15) === (run >= 8e15) && prior.run_id > run || prior.run_id === run && prior.attempt > metadata.attempt)) throw new Error('Checkpoint was superseded.')
     }
     const commit = git('commit-tree', git('write-tree'), '-p', parent, '-m', `Save source and v2 conversation for issue #${issue}\n\nRun: ${run}\nGeneration: ${generation}`)
     validateCheckpoint({ ...metadata, commit, code_only: oversized, ...(oversized ? {} : { session }) }, source)
